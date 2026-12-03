@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - New: Survey Builder as a Home Assistant integration for the Marketplace – the survey builder formerly made with Pyscript, a dashboard card and an own short-link integration, now in one package that everybody can install.
 - New: own sidebar page "Surveys" (administrators only) with the builder, preview, results and short links; the card `custom:survey-builder-card` is still available for dashboards.

@@ -14,7 +14,6 @@
  * Nutzung: Seitenleiste „Umfragen“ der Integration, oder in einem Dashboard:
  *   type: custom:survey-builder-card
  *   basis_url: https://example.org          # optional, für die öffentlichen Links (Standard: diese Adresse)
- *   personen: [{ id: <notify-Dienst>, entity: person.<name> }]   # optional, wer Push-Nachrichten bekommen kann
  *
  * v1 (30.10.2026)
  * v2 (30.10.2026): Archiv und Papierkorb für Umfragen und Antworten – nichts wird direkt gelöscht
@@ -29,13 +28,15 @@
  *                   Kurzlinks (eigene + Umfragen) mit Klickzähler, Pausieren, Papierkorb
  *                   Rückgängig/Wiederherstellen im Editor, „Abbrechen“ (Änderungen seit dem Öffnen verwerfen),
  *                   „Veröffentlichte Fassung wiederherstellen“ in der Liste (mit Rückgängig)
+ * v16 (03.12.2026): Einstellungen im Baukasten, alle Push-Ziele mit Stern und eigenem Namen, „Veröffentlichen und wieder öffnen“,
+ *                  Export-Gruppe, Link-Dialog ohne automatisches Kopieren, QR-Bild mit Kurzlink (und Passwort)
  * v9 (01.11.2026): dunkles Design: helle Flächen (Bedingung, Push-Auswahl) aus Akzent + Karte gemischt,
  *                  Akzent-Schrift aufgehellt/abgedunkelt, Schrift auf Akzentflächen je nach Helligkeit
  *
  * Enthält qrcode-generator 1.4.4 von Kazuhiko Arase (MIT-Lizenz, https://github.com/kazuhikoarase/qrcode-generator).
  */
 (() => {
-const VERSION = "15";
+const VERSION = "16";
 const TYPEN = {
   text:     { name: "Text / Überschrift", icon: "mdi:format-title" },
   bild:     { name: "Bild",               icon: "mdi:image-outline" },
@@ -52,7 +53,6 @@ const TYPEN = {
 };
 const FRAGE_TYPEN = ["kurztext", "langtext", "auswahl", "sterne", "skala", "raster", "datum", "zahl"];
 const DATUM_ARTEN = { datum: "Datum", zeit: "Uhrzeit", datumzeit: "Datum und Uhrzeit" };
-const STANDARD_PERSONEN = [];
 
 /* ---- Sprache (Survey Builder): Deutsch ist der Quelltext, andere Sprachen kommen aus i18n/<lang>.json ----
    Schlüssel = deutscher Text; "re:<regulärer Ausdruck>" für Texte mit eingesetzten Werten. Die Oberfläche wird
@@ -882,13 +882,13 @@ class UmfragenCard extends HTMLElement {
   setConfig(config) {
     this._config = Object.assign({}, config || {});
     this._basis = String(this._config.basis_url || location.origin).replace(/\/+$/, "");
-    this._personen = Array.isArray(this._config.personen) && this._config.personen.length ? this._config.personen : STANDARD_PERSONEN;
+    this._ziele = this._ziele || [];
   }
   set hass(hass) {
     this._hass = hass;
     const lang = sprachCode(hass);
     if (lang !== I18N.lang || (lang !== "de" && !I18N.dict)) i18nLaden(lang).then(() => { if (this.shadowRoot) i18nKnoten(this.shadowRoot); });
-    if (!this._gestartet) { this._gestartet = true; this._aufbauen(); this._liste(); }
+    if (!this._gestartet) { this._gestartet = true; this._aufbauen(); this._liste(); this._zieleLaden(); }
   }
   getCardSize() { return 20; }
 
@@ -978,15 +978,37 @@ class UmfragenCard extends HTMLElement {
   _link(info) { return this._basis + info.pfad; }
   _kurzlink(info) { return this._kurzAktiv && info.kurz ? this._basis + "/" + info.kurz : ""; }
 
-  // Feld mit Link und Kopier-Knopf unten links
-  _linkBox(titel, url, extraText) {
-    const knopf = h("button", { class: "btn klein-t kopier", title: "Kopieren", "aria-label": titel + " kopieren", onclick: async () => {
-      if (await this._kopieren(extraText ? `${url}\n${extraText}` : url)) { knopf.lastChild.textContent = "Kopiert"; knopf.classList.add("ok"); setTimeout(() => { knopf.lastChild.textContent = "Kopieren"; knopf.classList.remove("ok"); }, 2000); }
-    } }, icon("mdi:content-copy"), h("span", null, "Kopieren"));
+  // Feld mit Link und Kopier-Knopf unten links (kopiert nur den Link, nie das Passwort)
+  _linkBox(titel, url) {
+    const knopf = h("button", { class: "btn klein-t kopier", title: "Link kopieren", "aria-label": titel + " kopieren", onclick: async () => {
+      if (await this._kopieren(url)) { knopf.lastChild.textContent = "Link kopiert"; knopf.classList.add("ok"); setTimeout(() => { knopf.lastChild.textContent = "Link kopieren"; knopf.classList.remove("ok"); }, 2000); }
+    } }, icon("mdi:content-copy"), h("span", null, "Link kopieren"));
     return h("div", { class: "link-box" },
       h("span", { class: "feld-label" }, titel),
       h("a", { class: "link-text", href: url, target: "_blank", rel: "noopener" }, url.replace(/^https?:\/\//, "")),
       h("div", { class: "link-box-fuss" }, knopf));
+  }
+
+  // Zeile mit Passwort und eigenem Kopier-Knopf
+  _passwortZeile(pw) {
+    return h("div", { class: "pw-zeile" }, icon("mdi:lock-outline"), h("span", null, "Passwort: "), h("strong", { class: "pw-wert" }, pw),
+      h("button", { class: "btn klein-t", onclick: async (e) => {
+        const knopf = e.currentTarget;
+        if (await this._kopieren(pw)) { knopf.textContent = "✓ Passwort kopiert"; setTimeout(() => { knopf.textContent = "Passwort kopieren"; }, 2000); }
+      } }, "Passwort kopieren"));
+  }
+
+  // QR-Code mit Kurzlink darüber und (wenn gesetzt) Passwort darunter; das heruntergeladene Bild sieht genauso aus
+  _qrBox(url, titel, pw) {
+    const cb = pw ? h("input", { type: "checkbox", checked: true }) : null;
+    const pwEl = pw ? h("div", { class: "qr-pw" }, h("span", null, "Passwort: "), h("strong", null, pw)) : null;
+    if (cb) cb.addEventListener("change", () => { pwEl.style.display = cb.checked ? "" : "none"; });
+    return h("div", { class: "qr-box" },
+      h("div", { class: "qr-bild" }, h("div", { class: "qr-url" }, url.replace(/^https?:\/\//, "")), h("div", { class: "qr", html: qrSvg(url) }), pwEl),
+      h("div", { class: "qr-k" },
+        h("span", { class: "hilfe" }, "QR-Code zum Ausdrucken oder Zeigen"),
+        cb ? h("label", { class: "schalter" }, cb, h("span", { class: "schiene" }), h("span", null, "Passwort im Bild anzeigen")) : null,
+        h("button", { class: "btn klein-t", onclick: () => this._qrSpeichern(url, titel, cb && cb.checked ? pw : "") }, icon("mdi:download"), "Als Bild speichern")));
   }
 
   async _linkZeigen(info) {
@@ -994,45 +1016,43 @@ class UmfragenCard extends HTMLElement {
     const kurz = this._kurzlink(info);
     const url = kurz || lang;
     const pw = info.passwort || "";
-    const ok = await this._kopieren(pw ? `${info.titel}\n${url}\n${T("Passwort: ")}${pw}` : url);
-    const qr = h("div", { class: "qr", html: qrSvg(url) });
     const knoepfe = [{ text: "Schließen", wert: null }, { text: "Öffnen", wert: "open" }];
     if (navigator.share) knoepfe.splice(1, 0, { text: "Teilen", wert: "share" });
     const pwHinweis = info.passwort_entwurf !== undefined && info.passwort_entwurf !== pw && info.veroeffentlicht_am;
     const w = await this._dialog({
       titel: "Link zur Umfrage",
       inhalt: h("div", { class: "link-dialog" },
-        h("p", { class: ok ? "ok-text" : "" }, ok ? (pw ? "✓ Link und Passwort in die Zwischenablage kopiert." : "✓ Link in die Zwischenablage kopiert.") : "Bitte den Link kopieren."),
-        this._linkBox(kurz ? "Kurzlink" : "Link", url, pw ? `${T("Passwort: ")}${pw}` : ""),
+        this._linkBox(kurz ? "Kurzlink" : "Link", url),
         kurz ? h("details", { class: "lang-link" }, h("summary", null, "Langer Link"), this._linkBox("Langer Link", lang)) : null,
-        !this._kurzAktiv && info.kurz ? h("p", { class: "hilfe" }, `Kurzlink (${this._basis.replace(/^https?:\/\//, "")}/${info.kurz}) ist noch nicht aktiv – dafür fehlt die Integration „umfrage_kurzlink“.`) : null,
-        pw ? h("div", { class: "pw-zeile" }, icon("mdi:lock-outline"), h("span", null, "Passwort: "), h("strong", { class: "pw-wert" }, pw),
-          h("button", { class: "btn klein-t", onclick: async (e) => { const knopf = e.currentTarget; if (await this._kopieren(pw)) knopf.textContent = "✓ kopiert"; } }, "Nur Passwort kopieren")) : null,
+        pw ? this._passwortZeile(pw) : null,
         pwHinweis ? h("p", { class: "warn-text" }, `Das geänderte Passwort „${info.passwort_entwurf || "(keins)"}“ gilt erst nach dem Veröffentlichen.`) : null,
-        h("div", { class: "qr-box" }, qr,
-          h("div", { class: "qr-k" },
-            h("span", { class: "hilfe" }, "QR-Code zum Ausdrucken oder Zeigen"),
-            h("button", { class: "btn klein-t", onclick: () => this._qrSpeichern(url, info.titel) }, icon("mdi:download"), "Als Bild speichern"))),
+        this._qrBox(url, info.titel, pw),
         info.status !== "aktiv" ? h("p", { class: "warn-text" }, info.status === "geschlossen" ? "Die Umfrage ist geschlossen – der Link zeigt einen Hinweis statt der Fragen." : "") : null),
       knoepfe,
     });
     if (w === "open") window.open(url, "_blank", "noopener");
-    if (w === "share") navigator.share({ title: info.titel, text: pw ? `${T("Passwort: ")}${pw}` : undefined, url }).catch(() => {});
+    if (w === "share") navigator.share({ title: info.titel, url }).catch(() => {});   // nie mit Passwort
   }
 
-  _qrSpeichern(url, titel) {
-    // SVG -> PNG (1200 px, weißer Rand) mit Titel darunter
+  // QR-Bild: Kurzlink oben, QR-Code, Titel und (wenn übergeben) Passwort unten
+  _qrSpeichern(url, titel, passwort = "") {
     const svg = qrSvg(url);
     const bild = new Image();
     bild.onload = () => {
-      const c = document.createElement("canvas"); const g = 1200, rand = 80, text = 150;
-      c.width = g; c.height = g + text;
+      const c = document.createElement("canvas"); const g = 1200, rand = 80, kopf = 170, qr = g - 2 * rand, fuss = passwort ? 290 : 190;
+      c.width = g; c.height = kopf + qr + fuss;
       const ctx = c.getContext("2d");
       ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-      ctx.drawImage(bild, rand, rand, g - 2 * rand, g - 2 * rand);
-      ctx.fillStyle = "#141414"; ctx.textAlign = "center";
-      ctx.font = "600 52px Roboto, Arial, sans-serif"; ctx.fillText(String(titel || "").slice(0, 40), g / 2, g + 20);
-      ctx.font = "40px Roboto, Arial, sans-serif"; ctx.fillStyle = "#5E5E5E"; ctx.fillText(url.replace(/^https?:\/\//, ""), g / 2, g + 85);
+      ctx.textAlign = "center";
+      const text = (t, schrift, px, farbe, y) => {   // Schrift verkleinern, bis der Text in die Breite passt
+        let groesse = px; ctx.font = `${schrift} ${groesse}px Roboto, Arial, sans-serif`;
+        while (ctx.measureText(t).width > g - 2 * rand && groesse > 20) { groesse -= 2; ctx.font = `${schrift} ${groesse}px Roboto, Arial, sans-serif`; }
+        ctx.fillStyle = farbe; ctx.fillText(t, g / 2, y);
+      };
+      text(url.replace(/^https?:\/\//, ""), "700", 68, "#141414", 120);
+      ctx.drawImage(bild, rand, kopf, qr, qr);
+      text(String(titel || "").slice(0, 60), "600", 52, "#141414", kopf + qr + 80);
+      if (passwort) text(T("Passwort: ") + passwort, "700", 56, "#141414", kopf + qr + 170);
       c.toBlob((blob) => {
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
         a.download = "QR " + String(titel || "Umfrage").replace(/[\\/:*?"<>|]+/g, "").slice(0, 60) + ".png";
@@ -1068,6 +1088,7 @@ class UmfragenCard extends HTMLElement {
     const kopf = h("div", { class: "kopf" },
       h("div", { class: "kopf-titel" }, h("h1", null, "Umfragen")),
       h("div", { class: "kopf-k" },
+        h("button", { class: "btn", title: "Einstellungen des Baukastens", onclick: () => this._einstellungen() }, icon("mdi:cog-outline"), h("span", { class: "nur-breit" }, "Einstellungen")),
         h("button", { class: "btn", title: "Eigene Kurzlinks erstellen und alle Kurzlinks verwalten", onclick: () => this._kurzlinks() }, icon("mdi:link-variant"), "Kurzlinks"),
         ab === "papierkorb"
           ? h("button", { class: "btn gefahr-t", disabled: !liste.length, onclick: () => this._papierkorbLeeren(liste.length) }, icon("mdi:delete-forever-outline"), "Papierkorb leeren")
@@ -1090,6 +1111,94 @@ class UmfragenCard extends HTMLElement {
       inhalt.push(h("div", { class: "liste" }, ...liste.map((u) => this._listenEintrag(u))));
     }
     this._zeige(...inhalt);
+  }
+
+  /* ================================================================ */
+  /* EINSTELLUNGEN                                                    */
+  /* ================================================================ */
+  async _einstellungen() {
+    this._ansicht = "einstellungen"; this._geladenUm = Date.now();
+    this._laden("Lade Einstellungen …");
+    let r;
+    try { r = await this._ruf("einstellungen_lesen"); } catch (e) { this._fehler(e); return this._liste(); }
+    const e = Object.assign({ base_url: "", language: "", panel_title: "", panel_icon: "mdi:clipboard-text-outline" }, r.einstellungen);
+    const info = r.info || {};
+    const ziele = (r.ziele || []).map((z) => Object.assign({}, z, { eigen: z.name !== z.standard_name ? z.name : "" }));
+
+    const abschnitt = (sym, titel, text, ...inhalt) => h("section", { class: "einst" },
+      h("h2", null, icon(sym), titel), text ? h("p", { class: "hilfe" }, text) : null, ...inhalt);
+
+    // eigene Textfelder: this._text() würde die Selbstspeicherung des Editors auslösen
+    const feld = (key, { placeholder = "", max = 200, beiAenderung } = {}) => {
+      const el = h("input", { class: "eingabe", type: "text", placeholder, maxlength: max, value: e[key] || "" });
+      el.addEventListener("input", () => { e[key] = el.value; if (beiAenderung) beiAenderung(el.value); });
+      return el;
+    };
+    const adresse = feld("base_url", { placeholder: info.adresse || "https://", max: 200 });
+    const sprache = h("select", { class: "eingabe" },
+      ...[["", "Wie Home Assistant"], ["de", "Deutsch"], ["en", "English"]].map(([w, n]) => h("option", { value: w, selected: e.language === w }, n)));
+    sprache.addEventListener("change", () => { e.language = sprache.value; });
+    const titel = feld("panel_title", { placeholder: "Umfragen", max: 40 });
+    const vorschau = h("span", { class: "einst-symbol" }, icon(e.panel_icon));
+    const symbol = feld("panel_icon", { placeholder: "mdi:clipboard-text-outline", max: 80,
+      beiAenderung: (w) => setze(vorschau, icon(/^[a-z0-9-]+:[a-z0-9-]+$/.test(w) ? w : "mdi:help-circle-outline")) });
+
+    const zielZeile = (z) => {
+      const stern = h("button", { class: "ben-stern" + (z.stern ? " an" : ""), title: "Markierte Ziele stehen in der Auswahl ganz oben", "aria-label": "Stern",
+        onclick: () => { z.stern = !z.stern; setze(stern, icon(z.stern ? "mdi:star" : "mdi:star-outline")); stern.classList.toggle("an", z.stern); } }, icon(z.stern ? "mdi:star" : "mdi:star-outline"));
+      const eigen = h("input", { class: "eingabe", type: "text", maxlength: 40, placeholder: z.standard_name, value: z.eigen || "", "aria-label": "Eigener Name" });
+      eigen.addEventListener("input", () => { z.eigen = eigen.value; });
+      const cb = h("input", { type: "checkbox", checked: z.sichtbar });
+      cb.addEventListener("change", () => { z.sichtbar = cb.checked; });
+      return h("div", { class: "ziel-zeile" }, stern, eigen,
+        h("label", { class: "schalter" }, cb, h("span", { class: "schiene" }), h("span", null, "In der Auswahl")),
+        h("span", { class: "hilfe ziel-id" }, z.art === "dienst" ? "notify." + z.id : z.id));
+    };
+
+    const infoZeile = (k, v) => [h("dt", null, k), h("dd", null, v)];
+    const speichern = async () => {
+      const daten = { base_url: e.base_url, language: e.language, panel_title: e.panel_title, panel_icon: e.panel_icon,
+        notify: { hidden: ziele.filter((z) => !z.sichtbar).map((z) => z.id), starred: ziele.filter((z) => z.stern).map((z) => z.id),
+          names: Object.fromEntries(ziele.filter((z) => z.eigen && z.eigen.trim() && z.eigen.trim() !== z.standard_name).map((z) => [z.id, z.eigen.trim()])) } };
+      try {
+        const a = await this._ruf("einstellungen_speichern", { daten });
+        // Adresse, Sprache und Seitenleiste laden die Integration neu: kurz warten, bis sie wieder da ist
+        let neu = null;
+        for (let versuch = 0; versuch < 8 && !neu; versuch++) {
+          if (versuch || a.neu_geladen) await new Promise((w) => setTimeout(w, 700));
+          try { neu = await this._ruf("einstellungen_lesen"); } catch (err) { /* noch nicht geladen */ }
+        }
+        if (neu && neu.info) this._basis = String(neu.info.adresse || location.origin).replace(/\/+$/, "");
+        this._zieleLaden();
+        this._toast("Einstellungen gespeichert");
+        this._liste();
+      } catch (err) { this._fehler(err); }
+    };
+
+    const kopf = h("div", { class: "kopf" },
+      h("button", { class: "btn icon", title: "Zurück", "aria-label": "Zurück zur Liste", onclick: () => this._liste() }, icon("mdi:arrow-left")),
+      h("div", { class: "kopf-titel" }, h("h1", null, "Einstellungen")));
+    this._zeige(kopf, h("div", { class: "einst-liste" },
+      abschnitt("mdi:web", "Allgemein", "Wie die öffentlichen Umfrageseiten und ihre Links aussehen.",
+        this._feld("Öffentliche Adresse", adresse, "Damit werden Links, QR-Codes und die Vorschau beim Teilen gebaut. Nur Schema und Hostname, ohne Pfad (z. B. deine eigene Domain oder die Nabu-Casa-Adresse). Leer = externe URL von Home Assistant."),
+        this._feld("Sprache der öffentlichen Seiten", sprache, "Knöpfe und Hinweise auf den Umfrageseiten, die Passwortseite von Kurzlinks und die Seite „nicht gefunden“. Die Sprache dieser Oberfläche richtet sich nach deinem Benutzerprofil.")),
+      abschnitt("mdi:dock-left", "Seitenleiste", "Der Eintrag dieser Seite in der Seitenleiste von Home Assistant.",
+        this._feld("Name", titel, "Leer = „Umfragen“ (auf Englisch „Surveys“)."),
+        this._feld("Symbol", h("div", { class: "einst-symbol-feld" }, vorschau, symbol), "Name eines Symbols, wie du ihn aus Home Assistant kennst (z. B. mdi:clipboard-text-outline).")),
+      abschnitt("mdi:bell-outline", "Push-Nachrichten", "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.",
+        ziele.length ? h("div", { class: "ziel-liste" }, ...ziele.map(zielZeile)) : h("p", { class: "hinweis info" }, "Es wurden keine Benachrichtigungsdienste gefunden. Richte z. B. die Home-Assistant-App auf deinem Handy ein, dann erscheint sie hier.")),
+      abschnitt("mdi:information-outline", "Information", "Zum Nachschauen. Die Einstellungen werden zusätzlich als Datei im Datenordner gesichert und bei einer Neuinstallation wieder übernommen.",
+        h("dl", { class: "info-liste" },
+          ...infoZeile("Version", info.version || ""),
+          ...infoZeile("Adresse der Umfragen", info.adresse || this._basis),
+          ...infoZeile("Adresse für Antworten", info.webhook || ""),
+          ...infoZeile("Ordner mit Umfragen und Antworten", info.daten || ""),
+          ...infoZeile("Ordner mit den öffentlichen Seiten", info.seiten || "")))),
+      h("div", { class: "aktionsleiste" },
+        h("div", { class: "aktionsleiste-l" }),
+        h("div", { class: "aktionsleiste-k" },
+          h("button", { class: "btn", onclick: () => this._liste() }, icon("mdi:close"), "Abbrechen"),
+          h("button", { class: "btn haupt", onclick: speichern }, icon("mdi:content-save-outline"), "Speichern"))));
   }
 
   /* ================================================================ */
@@ -1155,7 +1264,7 @@ class UmfragenCard extends HTMLElement {
       h("button", { class: "btn", onclick: () => this._kurzAktion("link_wiederherstellen", l, "Wiederhergestellt") }, icon("mdi:restore"), "Wiederherstellen"),
       h("button", { class: "btn gefahr-t", onclick: () => this._kurzEndgueltig(l) }, icon("mdi:delete-forever-outline"), "Endgültig löschen"),
     ] : [
-      h("button", { class: "btn", onclick: () => this._kurzZeigen(l.titel || ziel, url, false, l.passwort || "") }, icon("mdi:qrcode"), "Link & QR"),
+      h("button", { class: "btn", onclick: () => this._kurzZeigen(l.titel || ziel, url, l.passwort || "") }, icon("mdi:qrcode"), "Link & QR"),
       h("button", { class: "btn", onclick: () => this._kurzlinkBearbeiten(l) }, icon("mdi:pencil"), "Bearbeiten"),
       h("button", { class: "btn", title: l.aktiv ? "Link vorübergehend abschalten" : "Link wieder einschalten",
         onclick: () => this._kurzAktion("link_aendern", l, l.aktiv ? "Pausiert – der Link zeigt jetzt „nicht gefunden“" : "Wieder aktiv", { aktiv: !l.aktiv }) },
@@ -1197,31 +1306,26 @@ class UmfragenCard extends HTMLElement {
 
   // Kurzlink als Text mit Kopier-Knopf daneben
   _kopierLink(url, passwort = "") {
-    const k = h("button", { class: "btn icon klein-k", title: passwort ? "Kurzlink und Passwort kopieren" : "Kurzlink kopieren", "aria-label": "Kurzlink kopieren", onclick: async (e) => {
+    const k = h("button", { class: "btn icon klein-k", title: "Kurzlink kopieren", "aria-label": "Kurzlink kopieren", onclick: async (e) => {
       e.stopPropagation();
-      if (await this._kopieren(passwort ? `${url}\n${T("Passwort: ")}${passwort}` : url)) { this._toast(passwort ? "Kurzlink und Passwort kopiert" : "Kurzlink kopiert"); }
+      if (await this._kopieren(url)) { this._toast("Kurzlink kopiert"); }   // nur der Link, das Passwort kopiert man getrennt
     } }, icon("mdi:content-copy"));
     return h("span", { class: "kopier-link" }, h("a", { class: "link-text", href: url, target: "_blank", rel: "noopener" }, url.replace(/^https?:\/\//, "")), k);
   }
 
-  async _kurzZeigen(titel, url, kopiert = false, passwort = "") {
+  async _kurzZeigen(titel, url, passwort = "") {
     const knoepfe = [{ text: "Schließen", wert: null }, { text: "Öffnen", wert: "open" }];
     if (navigator.share) knoepfe.splice(1, 0, { text: "Teilen", wert: "share" });
     const w = await this._dialog({
       titel: titel || "Kurzlink",
       inhalt: h("div", { class: "link-dialog" },
-        kopiert ? h("p", { class: "ok-text" }, passwort ? "✓ Kurzlink und Passwort in die Zwischenablage kopiert." : "✓ Kurzlink in die Zwischenablage kopiert.") : null,
-        this._linkBox("Kurzlink", url, passwort ? `${T("Passwort: ")}${passwort}` : ""),
-        passwort ? h("div", { class: "pw-zeile" }, icon("mdi:lock-outline"), h("span", null, "Passwort: "), h("strong", { class: "pw-wert" }, passwort),
-          h("button", { class: "btn klein-t", onclick: async (e) => { const knopf = e.currentTarget; if (await this._kopieren(passwort)) knopf.textContent = "✓ kopiert"; } }, "Nur Passwort kopieren")) : null,
-        h("div", { class: "qr-box" }, h("div", { class: "qr", html: qrSvg(url) }),
-          h("div", { class: "qr-k" },
-            h("span", { class: "hilfe" }, "QR-Code zum Ausdrucken oder Zeigen"),
-            h("button", { class: "btn klein-t", onclick: () => this._qrSpeichern(url, titel) }, icon("mdi:download"), "Als Bild speichern")))),
+        this._linkBox("Kurzlink", url),
+        passwort ? this._passwortZeile(passwort) : null,
+        this._qrBox(url, titel, passwort)),
       knoepfe,
     });
     if (w === "open") window.open(url, "_blank", "noopener");
-    if (w === "share") navigator.share({ title: titel, text: passwort ? `${T("Passwort: ")}${passwort}` : undefined, url }).catch(() => {});
+    if (w === "share") navigator.share({ title: titel, url }).catch(() => {});   // nie mit Passwort
   }
 
   // Formular für neuen / geänderten Kurzlink; liefert {ziel, titel, code} oder null
@@ -1275,10 +1379,9 @@ class UmfragenCard extends HTMLElement {
     if (!r || !r.link) return;
     const url = this._kurzUrl(r.link.code);
     const pw = r.link.passwort || "";
-    const ok = await this._kopieren(pw ? `${url}\n${T("Passwort: ")}${pw}` : url);
     this._kurzTab = "eigene";
     this._kurzlinks();
-    this._kurzZeigen(r.link.titel || r.link.ziel.replace(/^https?:\/\//, ""), url, ok, pw);
+    this._kurzZeigen(r.link.titel || r.link.ziel.replace(/^https?:\/\//, ""), url, pw);
   }
   async _kurzlinkBearbeiten(l) {
     const r = await this._kurzFormular({ titel: "Kurzlink bearbeiten", l });
@@ -1306,7 +1409,7 @@ class UmfragenCard extends HTMLElement {
     const meta = [
       h("span", null, icon("mdi:account-multiple-outline"), u.max_antworten ? `${u.antworten} von ${u.max_antworten} Plätzen` : anzahl(u.antworten)),
       u.benachrichtigung && u.benachrichtigung.length ? h("span", { title: "Push bei neuer Antwort" }, icon("mdi:bell-ring-outline"),
-        u.benachrichtigung.map((id) => this._person((this._personen.find((p) => p.id === id)) || { id, entity: "" }).name).join(" & ")) : null,
+        u.benachrichtigung.map((id) => this._zielName(id)).join(" & ")) : null,
       u.antworten_papierkorb ? h("span", null, icon("mdi:delete-outline"), `${u.antworten_papierkorb} im Papierkorb`) : null,
       u.passwort ? h("span", { class: "pw-meta" }, icon("mdi:lock-outline"), "Passwort: ", h("strong", null, u.passwort)) : null,
       ab === "aktuell" && u.frist ? h("span", null, icon("mdi:calendar-clock"), "bis " + datum(u.frist, !u.frist.endsWith("23:59"))) : null,
@@ -1587,6 +1690,7 @@ class UmfragenCard extends HTMLElement {
     setze(this._chipEl, h("span", { class: "chip " + i.status }, STATUS[i.status]),
       ...(i.veroeffentlicht_am && (this._dirty || i.unveroeffentlicht) ? [h("span", { class: "chip hinweis-chip" }, "Änderungen noch nicht veröffentlicht")] : []));
     if (this._linkBtn) this._linkBtn.disabled = !i.veroeffentlicht_am;
+    if (this._pubBtn) setze(this._pubBtn, ...this._veroeffentlichenKnopf());
   }
   async _zurueck() {
     if (this._dirty && !(await this._speichern())) {
@@ -1595,6 +1699,13 @@ class UmfragenCard extends HTMLElement {
     this._dirty = false; this._verlauf = null;
     this._liste();
   }
+  // Geschlossene, schon einmal veröffentlichte Umfrage: „Veröffentlichen“ öffnet sie gleich wieder
+  _wiederOeffnen() { return !!(this._info && this._info.veroeffentlicht_am && this._info.status_gesetzt === "geschlossen"); }
+  _veroeffentlichenKnopf() {
+    return this._wiederOeffnen()
+      ? [icon("mdi:publish"), icon("mdi:lock-open-outline"), "Veröffentlichen", h("span", { class: "nur-breit" }, " und wieder öffnen")]
+      : [icon("mdi:publish"), "Veröffentlichen"];
+  }
   async _veroeffentlichen() {
     const neu = !this._info.veroeffentlicht_am;
     const leer = !this._d.karten.some((k) => FRAGE_TYPEN.includes(k.typ));
@@ -1602,11 +1713,12 @@ class UmfragenCard extends HTMLElement {
     if (!neu && this._info.antworten && !(await this._frage("Änderungen veröffentlichen?", `Es gibt schon ${this._info.antworten} ${this._info.antworten === 1 ? "Antwort" : "Antworten"}. Bisherige Antworten bleiben erhalten – auch zu Fragen, die du entfernt hast.`, "Veröffentlichen", false))) return;
     if (this._symbolBereit) { try { await this._symbolBereit(); } catch (e) { /* Standard-Symbol greift */ } }
     if (!(await this._speichern())) return;
+    const wieder = this._wiederOeffnen();
     try {
-      const r = await this._ruf("veroeffentlichen", { id: this._u.id });
+      const r = await this._ruf("veroeffentlichen", wieder ? { id: this._u.id, wieder_oeffnen: true } : { id: this._u.id });
       this._info = r.info; this._u.veroeffentlicht = kopie(this._d);
       this._chipAktualisieren();
-      if (neu) this._linkZeigen(this._info); else this._toast("Veröffentlicht");
+      if (neu) this._linkZeigen(this._info); else this._toast(wieder ? "Veröffentlicht und wieder geöffnet" : "Veröffentlicht");
     } catch (e) { this._fehler(e); }
   }
 
@@ -1633,7 +1745,7 @@ class UmfragenCard extends HTMLElement {
       h("div", { class: "aktionsleiste-k" },
         h("button", { class: "btn", title: "Bearbeitung abbrechen – Änderungen seit dem Öffnen verwerfen", onclick: () => this._abbrechen() }, icon("mdi:close"), h("span", { class: "nur-breit" }, "Abbrechen")),
         h("button", { class: "btn", title: "Vorschau", onclick: () => this._vorschau(this._d) }, icon("mdi:eye-outline"), h("span", { class: "nur-breit" }, "Vorschau")),
-        h("button", { class: "btn haupt", onclick: () => this._veroeffentlichen() }, icon("mdi:publish"), "Veröffentlichen")));
+        this._pubBtn = h("button", { class: "btn haupt", onclick: () => this._veroeffentlichen() }, ...this._veroeffentlichenKnopf())));
 
     this._zeige(kopf, h("div", { class: "editor" }, einstellungen, this._kartenEl, this._hinzufuegenLeiste(this._d.karten.length)), unten);
     this._setzeSpeicherStatus(this._speicherStatus);
@@ -1675,44 +1787,64 @@ class UmfragenCard extends HTMLElement {
     return e;
   }
 
-  /* --- Benachrichtigung: Auswahl mit Profilbildern (live aus HA, nichts wird zwischengespeichert) --- */
-  _person(p) {
-    const st = this._hass && this._hass.states[p.entity];
-    const roh = String(p.name || p.id).replace(/^mobile_app_/, "").replace(/_/g, " ");
-    const name = st ? String(st.attributes.friendly_name || p.id).split(" ")[0] : roh.charAt(0).toUpperCase() + roh.slice(1);
-    const bild = st && st.attributes.entity_picture ? st.attributes.entity_picture : "";
-    return { id: p.id, name, bild };
+  /* --- Push-Ziele: alle notify-Dienste und -Entitäten von Home Assistant (live vom Server) --- */
+  async _zieleLaden() {
+    try { this._ziele = (await this._ruf("ziele")).ziele || []; this._zieleGeladen = true; } catch (e) { /* ohne Liste bleiben nur bereits gewählte Ziele */ }
+    if (this._benRefresh) this._benRefresh();
+  }
+  _zielName(id) { const z = (this._ziele || []).find((x) => x.id === id); return z ? z.name : id; }
+  _person(z) {
+    const st = this._hass && z.person && this._hass.states[z.person];
+    return { id: z.id, name: z.name, bild: st && st.attributes.entity_picture ? st.attributes.entity_picture : "" };
   }
   _avatar(p) {
     return p.bild ? h("img", { class: "avatar", src: p.bild, alt: "" }) : h("span", { class: "avatar ersatz" }, p.name.charAt(0));
   }
   _benachrichtigungFeld(d) {
     if (!Array.isArray(d.benachrichtigung)) d.benachrichtigung = [];
-    const personen = this._personen.map((p) => this._person(p));
-    const optionen = [{ ids: [], text: "Niemand", icon: "mdi:bell-off-outline" },
-      ...personen.map((p) => ({ ids: [p.id], text: p.name, personen: [p] }))];
-    if (personen.length > 1) optionen.push({ ids: personen.map((p) => p.id), text: personen.map((p) => p.name).join(" & "), personen });
-    const gleich = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
-    const knopfInhalt = (o) => [
-      o.personen ? h("span", { class: "avatare" }, ...o.personen.map((p) => this._avatar(p))) : icon(o.icon),
-      h("span", { class: "ben-text" }, o.text)];
     const knopf = h("button", { class: "btn ben-knopf", "aria-haspopup": "listbox" });
-    const liste = h("div", { class: "ben-liste", role: "listbox" });
+    const liste = h("div", { class: "ben-liste", role: "listbox", "aria-multiselectable": "true" });
     const box = h("div", { class: "ben" }, knopf, liste);
     const zu = () => { box.classList.remove("offen"); document.removeEventListener("click", aussen, true); };
     const aussen = (e) => { if (!e.composedPath().includes(box)) zu(); };
-    const malen = () => {
-      const akt = optionen.find((o) => gleich(o.ids, d.benachrichtigung)) || optionen[0];
-      setze(knopf, ...knopfInhalt(akt), icon("mdi:menu-down"));
-      setze(liste, ...optionen.map((o) => h("button", { class: "ben-opt" + (o === akt ? " an" : ""), role: "option", "aria-selected": o === akt ? "true" : "false",
-        onclick: () => { d.benachrichtigung = o.ids.slice(); this._geaendert(); malen(); zu(); } }, ...knopfInhalt(o), o === akt ? icon("mdi:check") : null)));
+    // sichtbare Ziele (markierte oben, das sortiert der Server) und schon gewählte, auch ausgeblendete oder verschwundene
+    const ziele = () => {
+      const alle = (this._ziele || []).filter((z) => z.sichtbar || d.benachrichtigung.includes(z.id));
+      for (const id of d.benachrichtigung) if (!alle.some((z) => z.id === id)) alle.push({ id, name: id, person: "", stern: false, fehlt: true });
+      return alle;
     };
+    const malen = () => {
+      const alle = ziele();
+      const gewaehlt = alle.filter((z) => d.benachrichtigung.includes(z.id));
+      setze(knopf,
+        gewaehlt.length ? h("span", { class: "avatare" }, ...gewaehlt.slice(0, 3).map((z) => this._avatar(this._person(z)))) : icon("mdi:bell-off-outline"),
+        h("span", { class: "ben-text" }, gewaehlt.length ? gewaehlt.map((z) => z.name).join(" & ") : "Niemand"), icon("mdi:menu-down"));
+      const zeile = (z) => {
+        const an = d.benachrichtigung.includes(z.id);
+        const stern = h("button", { class: "ben-stern" + (z.stern ? " an" : ""), title: z.stern ? "Stern entfernen" : "Mit Stern nach oben setzen", "aria-label": z.stern ? "Stern entfernen" : "Mit Stern markieren",
+          onclick: async (e) => {
+            e.stopPropagation();
+            try { this._ziele = (await this._ruf("ziel_stern", { ziel: z.id, stern: !z.stern })).ziele || this._ziele; malen(); } catch (err) { this._fehler(err); }
+          } }, icon(z.stern ? "mdi:star" : "mdi:star-outline"));
+        return h("div", { class: "ben-opt" + (an ? " an" : ""), role: "option", tabindex: "0", "aria-selected": an ? "true" : "false",
+          onkeydown: (ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); ev.currentTarget.click(); } },
+          onclick: () => { d.benachrichtigung = an ? d.benachrichtigung.filter((x) => x !== z.id) : [...d.benachrichtigung, z.id]; this._geaendert(); malen(); } },
+          this._avatar(this._person(z)), h("span", { class: "ben-text" }, z.name, z.fehlt ? h("span", { class: "hilfe" }, " (nicht gefunden)") : null), stern, an ? icon("mdi:check") : h("span", { class: "ben-leer" }));
+      };
+      setze(liste,
+        h("button", { class: "ben-opt" + (d.benachrichtigung.length ? "" : " an"), role: "option", "aria-selected": d.benachrichtigung.length ? "false" : "true",
+          onclick: () => { d.benachrichtigung = []; this._geaendert(); malen(); zu(); } }, icon("mdi:bell-off-outline"), h("span", { class: "ben-text" }, "Niemand"), d.benachrichtigung.length ? null : icon("mdi:check")),
+        ...alle.map(zeile),
+        !alle.length && this._zieleGeladen ? h("div", { class: "hilfe ben-leer-hinweis" }, "Keine Benachrichtigungsdienste gefunden oder alle ausgeblendet (siehe Einstellungen).") : null);
+    };
+    this._benRefresh = malen;
     knopf.addEventListener("click", () => { if (box.classList.toggle("offen")) document.addEventListener("click", aussen, true); else zu(); });
     malen();
+    this._zieleLaden();
     return h("div", { class: "pw-box" },
       h("span", { class: "feld-label" }, icon("mdi:bell-outline"), " Push-Nachricht bei neuer Antwort an"),
       box,
-      h("span", { class: "hilfe" }, "Gilt sofort, auch ohne erneutes Veröffentlichen."));
+      h("span", { class: "hilfe" }, "Mehrere möglich. Gilt sofort, auch ohne erneutes Veröffentlichen. Welche Ziele hier erscheinen, stellst du in den Einstellungen ein."));
   }
 
   /* Symbol im Browser-Tab: Standard (Klemmbrett in Umfragefarbe), Emoji oder eigenes Bild.
@@ -2252,10 +2384,13 @@ class UmfragenCard extends HTMLElement {
         setze(inhalt, h("div", { class: "hinweis warn" }, "Gelöschte Antworten zählen nicht in Auswertung und Excel. Endgültig weg sind sie erst, wenn du sie hier löschst."),
           ...this._einzeln(spaltenPk, pk, info, "papierkorb"));
       } else {
-        setze(knoepfe, 
-          h("button", { class: "btn haupt", disabled: !antworten.length, title: "Excel herunterladen", onclick: () => this._excel(def, spalten, antworten, info) }, icon("mdi:microsoft-excel"), "Excel", h("span", { class: "nur-breit" }, "herunterladen")),
-          h("button", { class: "btn", disabled: !antworten.length, title: "PDF herunterladen oder teilen", onclick: () => this._exportDialog("pdf", t, def, spalten, antworten, info) }, icon("mdi:file-pdf-box"), "PDF"),
-          h("button", { class: "btn", disabled: !antworten.length, title: "JPG herunterladen oder teilen", onclick: () => this._exportDialog("jpg", t, def, spalten, antworten, info) }, icon("mdi:file-image-outline"), "JPG"),
+        setze(knoepfe,
+          h("div", { class: "export-gruppe" },
+            h("span", { class: "export-label" }, "Ergebnisse exportieren:"),
+            h("button", { class: "btn", disabled: !antworten.length, title: "Excel herunterladen", onclick: () => this._excel(def, spalten, antworten, info) }, icon("mdi:microsoft-excel"), "Excel"),
+            h("button", { class: "btn", disabled: !antworten.length, title: "PDF herunterladen oder teilen", onclick: () => this._exportDialog("pdf", t, def, spalten, antworten, info) }, icon("mdi:file-pdf-box"), "PDF"),
+            h("button", { class: "btn", disabled: !antworten.length, title: "JPG herunterladen oder teilen", onclick: () => this._exportDialog("jpg", t, def, spalten, antworten, info) }, icon("mdi:file-image-outline"), "JPG")),
+          antworten.length ? h("span", { class: "export-trenner", "aria-hidden": "true" }) : null,
           antworten.length ? h("button", { class: "btn gefahr-t", title: "Alle Antworten in den Papierkorb", onclick: () => this._ergebnisseLoeschen(info, () => this._ergebnisse(id, "papierkorb")) }, icon("mdi:delete-sweep-outline"), h("span", { class: "nur-breit" }, "Alle in den Papierkorb")) : null);
         setze(inhalt, ...(t === "auswertung" ? this._auswertung(spalten, antworten) : this._einzeln(spalten, antworten, info, "aktiv")));
       }
@@ -2659,6 +2794,38 @@ ha-icon{--mdc-icon-size:20px;flex:none}
 .qr-k .btn{margin:0}
 .dlg{width:min(520px,100%)}
 /* Benachrichtigung */
+.ben-liste{max-height:340px;overflow:auto}
+.ben-opt{width:100%;box-sizing:border-box}
+.ben-opt .ben-text{flex:1;min-width:0}
+.ben-leer{width:24px;flex:none}
+.ben-leer-hinweis{padding:8px 10px}
+.ben-stern{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;background:none;border-radius:50%;cursor:pointer;color:var(--t2);flex:none;padding:0}
+.ben-stern:hover{background:var(--bg2)}
+.ben-stern.an{color:#F5A300}
+.ben-stern ha-icon{--mdc-icon-size:20px}
+.einst-liste{display:flex;flex-direction:column;gap:14px}
+.einst{display:flex;flex-direction:column;gap:12px;background:var(--karte);border:1px solid var(--linie);border-radius:var(--r);padding:16px}
+.einst h2{display:flex;align-items:center;gap:8px;margin:0;font-size:17px}
+.einst h2 ha-icon{--mdc-icon-size:22px;color:var(--akzent-text)}
+.einst .hilfe{margin:0}
+.einst-symbol-feld{display:flex;align-items:center;gap:10px}
+.einst-symbol-feld .eingabe{flex:1}
+.einst-symbol ha-icon{--mdc-icon-size:28px}
+.ziel-liste{display:flex;flex-direction:column}
+.ziel-zeile{display:grid;grid-template-columns:auto minmax(120px,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--linie)}
+.ziel-zeile .ziel-id{grid-column:2/4;overflow-wrap:anywhere}
+.info-liste{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0;font-size:14px}
+.info-liste dt{color:var(--t2)}
+.info-liste dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+@media(max-width:600px){.ziel-zeile{grid-template-columns:auto 1fr}.ziel-zeile .schalter{grid-column:1/3}.ziel-zeile .ziel-id{grid-column:1/3}.info-liste{grid-template-columns:1fr}}
+.export-gruppe{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.export-label{font-size:13px;font-weight:600;color:var(--t2)}
+.export-trenner{width:1px;align-self:stretch;min-height:28px;background:var(--linie);margin:0 6px}
+@media(max-width:600px){.export-label{flex-basis:100%}.export-trenner{display:none}}
+.qr-bild{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}
+.qr-url{font-weight:700;font-size:16px;overflow-wrap:anywhere;text-align:center}
+.qr-pw{font-size:15px;text-align:center}
+.qr-pw strong{font-family:ui-monospace,Menlo,Consolas,monospace}
 .ben{position:relative;align-self:flex-start;max-width:100%}
 .ben-knopf{gap:10px;padding:6px 10px 6px 8px;min-height:44px}
 .ben-text{overflow:hidden;text-overflow:ellipsis}

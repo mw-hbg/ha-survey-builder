@@ -7,22 +7,16 @@ import os
 import re
 import secrets
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import selector
+from homeassistant.core import callback
 
+from . import settings
 from .const import (
-    CONF_BASE_URL,
-    CONF_LANGUAGE,
-    CONF_PANEL_ICON,
-    CONF_PANEL_TITLE,
-    CONF_RECIPIENTS,
     CONF_WEBHOOK_ID,
     DATA_FOLDER,
-    DEFAULT_ICON,
     DEFAULT_OPTIONS,
     DOMAIN,
     NAME,
@@ -30,6 +24,9 @@ from .const import (
 )
 
 WEBHOOK_RE = re.compile(r"^/api/webhook/([A-Za-z0-9_-]{8,100})$")
+# The former Pyscript version had the webhook id as a constant in its file
+OLD_CODE_RE = re.compile(r"""^WEBHOOK_ID\s*=\s*["']([A-Za-z0-9_-]{8,100})["']""", re.MULTILINE)
+OLD_CODE_FILES = ("pyscript/umfragen.py",)
 ID_RE = re.compile(r"^[a-f0-9]{12}$")
 TOKEN_JSON_RE = re.compile(r"^[a-f0-9]{20}\.json$")
 
@@ -38,25 +35,17 @@ def scan_existing(config_dir: str) -> dict:
     """Surveys of an earlier installation (or of the former Pyscript version).
 
     Returns the number of surveys, the webhook id the published pages post to (so that open
-    and cached pages keep working) and the notification keys used by the surveys.
+    and cached pages keep working) and the settings saved by an earlier installation.
+    The webhook id is read from the public pages of open surveys; if all surveys are closed
+    (closed pages carry no webhook), from the old Pyscript file.
     """
     data = os.path.join(config_dir, DATA_FOLDER)
     public = os.path.join(config_dir, *PUBLIC_FOLDER)
     surveys = 0
-    keys: Counter = Counter()
     try:
         for name in os.listdir(data):
-            if not ID_RE.match(name):
-                continue
-            try:
-                with open(os.path.join(data, name, "umfrage.json"), encoding="utf-8") as file:
-                    survey = json.load(file)
-            except (OSError, ValueError):
-                continue
-            surveys += 1
-            for part in ("entwurf", "veroeffentlicht"):
-                for key in (survey.get(part) or {}).get("benachrichtigung") or []:
-                    keys[str(key)] += 1
+            if ID_RE.match(name) and os.path.isfile(os.path.join(data, name, "umfrage.json")):
+                surveys += 1
     except OSError:
         pass
     hooks: Counter = Counter()
@@ -74,19 +63,21 @@ def scan_existing(config_dir: str) -> dict:
                 hooks[match.group(1)] += 1
     except OSError:
         pass
-    return {
-        "surveys": surveys,
-        "webhook_id": hooks.most_common(1)[0][0] if hooks else None,
-        "notify_keys": [k for k, _ in keys.most_common()],
-    }
-
-
-def notify_services(hass: HomeAssistant) -> list[str]:
-    return sorted(hass.services.async_services().get("notify", {}).keys())
+    webhook_id = hooks.most_common(1)[0][0] if hooks else None
+    if webhook_id is None and surveys:
+        for relative in OLD_CODE_FILES:
+            try:
+                match = OLD_CODE_RE.search(Path(config_dir, relative).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if match:
+                webhook_id = match.group(1)
+                break
+    return {"surveys": surveys, "webhook_id": webhook_id, "settings": settings.load_file(config_dir)}
 
 
 class SurveyBuilderConfigFlow(ConfigFlow, domain=DOMAIN):
-    """One click; existing surveys are taken over automatically."""
+    """One click; existing surveys and saved settings are taken over automatically."""
 
     VERSION = 1
 
@@ -99,13 +90,11 @@ class SurveyBuilderConfigFlow(ConfigFlow, domain=DOMAIN):
         if not self._found:
             self._found = await self.hass.async_add_executor_job(scan_existing, self.hass.config.config_dir)
         if user_input is not None:
-            services = notify_services(self.hass)
-            recipients = [k for k in self._found["notify_keys"] if k in services]
             webhook_id = self._found["webhook_id"] or "survey_builder_" + secrets.token_hex(16)
             return self.async_create_entry(
                 title=NAME,
                 data={CONF_WEBHOOK_ID: webhook_id},
-                options={**DEFAULT_OPTIONS, CONF_RECIPIENTS: recipients},
+                options={**DEFAULT_OPTIONS, **(self._found.get("settings") or {})},
             )
         # With surveys of an earlier installation the form says that they are taken over.
         return self.async_show_form(
@@ -124,51 +113,9 @@ class SurveyBuilderConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class SurveyBuilderOptionsFlow(OptionsFlow):
+    """All settings are in the sidebar page; this dialog only says so."""
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        current = {**DEFAULT_OPTIONS, **self.config_entry.options}
         if user_input is not None:
-            url = str(user_input.get(CONF_BASE_URL) or "").strip().rstrip("/")
-            if url and not re.match(r"^https?://[^\s/]+(:\d+)?$", url):
-                errors[CONF_BASE_URL] = "invalid_url"
-            else:
-                return self.async_create_entry(
-                    data={
-                        CONF_BASE_URL: url,
-                        CONF_LANGUAGE: ""
-                        if user_input.get(CONF_LANGUAGE) in (None, "", "auto")
-                        else user_input[CONF_LANGUAGE],
-                        CONF_RECIPIENTS: list(user_input.get(CONF_RECIPIENTS) or []),
-                        CONF_PANEL_TITLE: str(user_input.get(CONF_PANEL_TITLE) or "").strip(),
-                        CONF_PANEL_ICON: user_input.get(CONF_PANEL_ICON) or DEFAULT_ICON,
-                    }
-                )
-            current = {**current, **user_input}
-        services = notify_services(self.hass)
-        choices = sorted(set(services) | set(current.get(CONF_RECIPIENTS) or []))
-        schema = vol.Schema(
-            {
-                vol.Optional(
-                    CONF_BASE_URL, description={"suggested_value": current[CONF_BASE_URL]}
-                ): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL)),
-                vol.Optional(CONF_LANGUAGE, default=current[CONF_LANGUAGE] or "auto"): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=["auto", "de", "en"],
-                        translation_key="language",
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-                vol.Optional(CONF_RECIPIENTS, default=list(current[CONF_RECIPIENTS] or [])): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=choices, multiple=True, mode=selector.SelectSelectorMode.DROPDOWN
-                    )
-                ),
-                vol.Optional(
-                    CONF_PANEL_TITLE, description={"suggested_value": current[CONF_PANEL_TITLE]}
-                ): selector.TextSelector(),
-                vol.Optional(
-                    CONF_PANEL_ICON, default=current[CONF_PANEL_ICON] or DEFAULT_ICON
-                ): selector.IconSelector(),
-            }
-        )
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(step_id="init", last_step=True)

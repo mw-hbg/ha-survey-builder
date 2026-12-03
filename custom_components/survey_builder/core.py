@@ -1153,9 +1153,12 @@ def _kern_ohne_sperre(cfg, aktion, a):
             if aktion == "veroeffentlichen":
                 if not os.path.exists(vorlage):
                     return fehler("Vorlage fehlt")
+                if a.get("wieder_oeffnen") and u.get("status") == "geschlossen" and frist_vorbei(u["entwurf"]):
+                    # nothing is changed: a survey whose deadline has passed cannot be opened again
+                    return fehler("Die Frist ist abgelaufen – erst die Frist ändern.")
                 u["veroeffentlicht"] = u["entwurf"]
                 u["veroeffentlicht_am"] = jetzt()
-                if u.get("status") == "entwurf":
+                if u.get("status") == "entwurf" or (a.get("wieder_oeffnen") and u.get("status") == "geschlossen"):
                     u["status"] = "aktiv"
                 archiv_ergaenzen(u, u["entwurf"])
                 f = seite_schreiben(u)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -29,7 +30,6 @@ from .const import (
     CONF_LANGUAGE,
     CONF_PANEL_ICON,
     CONF_PANEL_TITLE,
-    CONF_RECIPIENTS,
     CONF_WEBHOOK_ID,
     DATA_FOLDER,
     DEFAULT_ICON,
@@ -45,7 +45,7 @@ from .const import (
     PUBLIC_FOLDER,
     TEMPLATE_FILE,
 )
-from .runtime import ACTIONS, Runtime, export_folder
+from .runtime import ACTIONS, PAGE_ONLY_ACTIONS, Runtime, export_folder
 from .views import ExportView, ShortLinkView
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,7 +61,7 @@ SERVICE_BUILD = "build"
 
 MANAGE_SCHEMA = vol.Schema(
     {
-        vol.Required("action"): vol.In([a for a in ACTIONS if a not in ("hochladen", "export_start", "export_status")]),
+        vol.Required("action"): vol.In([a for a in ACTIONS if a not in PAGE_ONLY_ACTIONS]),
         vol.Optional("survey_id"): cv.string,
         vol.Optional("data"): vol.Any(dict, list),
         vol.Optional("status"): cv.string,
@@ -73,7 +73,7 @@ BUILD_SCHEMA = vol.Schema({vol.Required("survey_id"): cv.string, vol.Required("c
 
 
 def merged_options(entry: ConfigEntry) -> dict:
-    return {**DEFAULT_OPTIONS, **entry.options}
+    return {key: entry.options.get(key, default) for key, default in DEFAULT_OPTIONS.items()}
 
 
 def page_language(hass: HomeAssistant, options: dict) -> str:
@@ -90,18 +90,6 @@ def base_url(hass: HomeAssistant, options: dict) -> str:
         return get_url(hass, allow_internal=False, allow_ip=True, prefer_external=True).rstrip("/")
     except NoURLAvailableError:
         return ""
-
-
-def person_for(hass: HomeAssistant, service: str) -> str:
-    """Person that belongs to a notify service (for picture and name in the editor)."""
-    if hass.states.get(f"person.{service}"):
-        return f"person.{service}"
-    if service.startswith("mobile_app_"):
-        tracker = "device_tracker." + service[len("mobile_app_") :]
-        for state in hass.states.async_all("person"):
-            if tracker in (state.attributes.get("device_trackers") or []):
-                return state.entity_id
-    return ""
 
 
 def panel_title(hass: HomeAssistant, options: dict) -> str:
@@ -225,7 +213,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _issue(hass, "webhook_in_use", False)
 
     await hass.async_add_executor_job(_prepare_folders, hass)
-    recipients = [str(s) for s in options.get(CONF_RECIPIENTS) or []]
     language = page_language(hass, options)
     cfg = core.Einstellungen(
         basis=hass.config.config_dir,
@@ -234,15 +221,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         basis_url=base_url(hass, options),
         zeitzone=str(hass.config.time_zone or "UTC"),
         sprache=language,
-        benachrichtigung={s: s for s in recipients},
         export_ordner=export_folder(),
     )
-    runtime = Runtime(hass, cfg)
-    runtime.card_config = {
-        "basis_url": cfg.basis_url,
-        "sprache": language,
-        "personen": [{"id": s, "entity": person_for(hass, s)} for s in recipients],
-    }
+    runtime = Runtime(hass, cfg, entry, version)
+    runtime.card_config = {"basis_url": cfg.basis_url, "sprache": language}
     hass.data[DOMAIN] = runtime
     entry.runtime_data = runtime
 
@@ -276,7 +258,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def _stop(_event: Event) -> None:
         await _save_clicks()
 
-    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop))
+    entry.async_on_unload(_listen_once(hass, EVENT_HOMEASSISTANT_STOP, _stop))
 
     await _register_frontend(hass, version)
     await _register_panel(hass, options, version, runtime.card_config)
@@ -289,15 +271,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if hass.is_running:
         await _check()
     else:
-        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _check))
+        entry.async_on_unload(_listen_once(hass, EVENT_HOMEASSISTANT_STARTED, _check))
     entry.async_on_unload(async_track_time_interval(hass, _check, timedelta(minutes=10)))
 
-    entry.async_on_unload(entry.add_update_listener(_options_updated))
     return True
 
 
-async def _options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
+def _listen_once(hass: HomeAssistant, event_type: str, action) -> Callable[[], None]:
+    """Like bus.async_listen_once, but removing the listener after it has fired is not an error."""
+    state = {"fired": False}
+
+    async def _run(event: Event) -> None:
+        state["fired"] = True
+        await action(event)
+
+    remove = hass.bus.async_listen_once(event_type, _run)
+
+    def _unsub() -> None:
+        if not state["fired"]:
+            remove()
+
+    return _unsub
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -379,6 +373,9 @@ async def async_check_old_setup(hass: HomeAssistant) -> None:
         vol.Optional("teil"): vol.Any(None, int),
         vol.Optional("letzter"): vol.Any(None, bool),
         vol.Optional("daten_b64"): vol.Any(None, str),
+        vol.Optional("wieder_oeffnen"): vol.Any(None, bool),
+        vol.Optional("ziel"): vol.Any(None, str),
+        vol.Optional("stern"): vol.Any(None, bool),
     }
 )
 @websocket_api.require_admin
@@ -401,7 +398,11 @@ async def ws_call(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         }
     elif action == "baukasten":
         args = {"id": msg.get("umfrage_id"), "aenderungen": msg.get("aenderungen")}
+    elif action == "ziel_stern":
+        args = {"id": msg.get("ziel"), "stern": bool(msg.get("stern"))}
     else:
         args = {"id": msg.get("umfrage_id"), **{k: msg.get(k) for k in ("daten", "status", "antwort_id", "basis")}}
+        if msg.get("wieder_oeffnen"):
+            args["wieder_oeffnen"] = True
     result = await runtime.async_call(action, args)
     connection.send_result(msg["id"], result)

@@ -74,7 +74,7 @@ async def test_non_admin_is_refused(hass: HomeAssistant, hass_ws_client, hass_ad
 
 async def test_publish_answer_and_notify(hass: HomeAssistant, hass_ws_client, hass_client_no_auth) -> None:
     calls = async_mock_service(hass, "notify", "phone")
-    await setup_integration(hass, recipients=["phone"])
+    await setup_integration(hass)
     client = await hass_ws_client(hass)
     survey = await publish(hass, client)
     token = survey["token"]
@@ -248,3 +248,114 @@ async def test_unload_keeps_data_and_disables_links(hass: HomeAssistant, hass_ws
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert (await http.get("/" + survey["kurz"], allow_redirects=False)).status == 302
+
+
+async def test_notify_targets_stars_and_names(hass: HomeAssistant, hass_ws_client) -> None:
+    async_mock_service(hass, "notify", "phone")
+    async_mock_service(hass, "notify", "send_message")
+    async_mock_service(hass, "notify", "alpha")
+    hass.states.async_set("notify.tv", "unknown", {"friendly_name": "Wohnzimmer TV"})
+    await setup_integration(hass)
+    client = await hass_ws_client(hass)
+    targets = (await ws(client, aktion="ziele"))["ziele"]
+    ids = [t["id"] for t in targets]
+    assert set(ids) == {"phone", "alpha", "notify.tv"}  # the generic helper service is no target
+    assert {t["id"]: t["art"] for t in targets}["notify.tv"] == "entitaet"
+    assert all(t["sichtbar"] and not t["stern"] for t in targets)
+    # a star puts the target at the very top; removing it sorts it back
+    starred = (await ws(client, aktion="ziel_stern", ziel="phone", stern=True))["ziele"]
+    assert starred[0]["id"] == "phone" and starred[0]["stern"] is True
+    unstarred = (await ws(client, aktion="ziel_stern", ziel="phone", stern=False))["ziele"]
+    assert not any(t["stern"] for t in unstarred)
+    bad = await ws(client, aktion="ziel_stern", ziel="no way", stern=True)
+    assert bad["erfolg"] is False
+
+
+async def test_settings_save_read_and_reload(hass: HomeAssistant, hass_ws_client) -> None:
+    async_mock_service(hass, "notify", "phone")
+    entry = await setup_integration(hass)
+    client = await hass_ws_client(hass)
+    read = await ws(client, aktion="einstellungen_lesen")
+    assert read["erfolg"] and read["info"]["webhook"] == "/api/webhook/" + WEBHOOK_ID
+    assert read["einstellungen"]["base_url"] == ""
+
+    # invalid values are refused and name the field
+    bad = await ws(client, aktion="einstellungen_speichern", daten={"base_url": "nonsense with space"})
+    assert bad["erfolg"] is False and bad["feld"] == "base_url"
+    bad = await ws(client, aktion="einstellungen_speichern", daten={"panel_icon": "NO"})
+    assert bad["erfolg"] is False and bad["feld"] == "panel_icon"
+
+    # push settings only: no reload
+    notify_only = await ws(
+        client,
+        aktion="einstellungen_speichern",
+        daten={"notify": {"hidden": ["phone"], "names": {"phone": "Mein Handy"}, "starred": []}},
+    )
+    assert notify_only == {"erfolg": True, "neu_geladen": False}
+    targets = (await ws(client, aktion="ziele"))["ziele"]
+    assert targets[0]["name"] == "Mein Handy" and targets[0]["sichtbar"] is False
+
+    # structural change: set up again with the new values
+    saved = await ws(
+        client,
+        aktion="einstellungen_speichern",
+        daten={"base_url": "https://example.org/", "language": "de", "panel_title": "Polls", "panel_icon": "mdi:poll"},
+    )
+    assert saved == {"erfolg": True, "neu_geladen": True}
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.options["base_url"] == "https://example.org"
+    assert entry.options["notify"]["names"] == {"phone": "Mein Handy"}  # kept
+    assert hass.data["frontend_panels"]["survey-builder"].sidebar_title == "Polls"
+    # copy next to the surveys survives a removal of the integration
+    copy = json.loads(open(hass.config.path("umfragen", "einstellungen.json"), encoding="utf-8").read())
+    assert copy["base_url"] == "https://example.org" and copy["notify"]["names"] == {"phone": "Mein Handy"}
+
+
+async def test_notify_entity_and_service_targets_receive_the_message(
+    hass: HomeAssistant, hass_ws_client, hass_client_no_auth
+) -> None:
+    service = async_mock_service(hass, "notify", "phone")
+    entity = async_mock_service(hass, "notify", "send_message")
+    hass.states.async_set("notify.tv", "unknown", {"friendly_name": "TV"})
+    await setup_integration(hass)
+    client = await hass_ws_client(hass)
+    created = await ws(client, aktion="neu", daten={**SURVEY, "benachrichtigung": ["phone", "notify.tv"]})
+    sid = created["umfrage"]["id"] if "umfrage" in created else created["id"]
+    await ws(client, aktion="veroeffentlichen", umfrage_id=sid)
+    token = (await ws(client, aktion="lesen", umfrage_id=sid))["umfrage"]["token"]
+    http = await hass_client_no_auth()
+    answer = {"u": token, "t": 5000, "r": "0123456789abcdef", "a": {"name": "Anna"}}
+    assert (await http.post("/api/webhook/" + WEBHOOK_ID, json=answer)).status == 200
+    await hass.async_block_till_done()
+    assert len(service) == 1
+    assert len(entity) == 1 and entity[0].data["entity_id"] == "notify.tv"
+
+
+async def test_publish_and_reopen(hass: HomeAssistant, hass_ws_client) -> None:
+    await setup_integration(hass)
+    client = await hass_ws_client(hass)
+    survey = await publish(hass, client)
+    sid = survey["id"]
+    assert (await ws(client, aktion="status", umfrage_id=sid, status="geschlossen"))["erfolg"]
+    # a plain publish does not open a closed survey ...
+    await ws(client, aktion="veroeffentlichen", umfrage_id=sid)
+    assert (await ws(client, aktion="lesen", umfrage_id=sid))["umfrage"]["status"] == "geschlossen"
+    # ... publishing with reopen does both
+    reopened = await ws(client, aktion="veroeffentlichen", umfrage_id=sid, wieder_oeffnen=True)
+    assert reopened["erfolg"]
+    assert (await ws(client, aktion="lesen", umfrage_id=sid))["umfrage"]["status"] == "aktiv"
+    # an expired deadline changes nothing
+    changed = await ws(client, aktion="speichern", umfrage_id=sid, daten={**SURVEY, "frist": "2020-01-01T00:00"})
+    assert changed["erfolg"], changed
+    await ws(client, aktion="status", umfrage_id=sid, status="geschlossen")
+    refused = await ws(client, aktion="veroeffentlichen", umfrage_id=sid, wieder_oeffnen=True)
+    assert refused["erfolg"] is False and "Frist" in refused["fehler"]
+    assert (await ws(client, aktion="lesen", umfrage_id=sid))["umfrage"]["status"] == "geschlossen"
+
+
+async def test_removing_the_integration_leaves_no_listener_error(hass: HomeAssistant, caplog) -> None:
+    entry = await setup_integration(hass)
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "Unable to remove unknown job listener" not in caplog.text

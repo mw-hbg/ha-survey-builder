@@ -11,11 +11,12 @@ NAME = "Survey Builder"
 DATA_FOLDER = "umfragen"  # private: definitions, answers, links (NOT below www/)
 PUBLIC_FOLDER = ("www", "umfragen")  # public: /local/umfragen/...
 TEMPLATE_FILE = "vorlage.html"  # shipped with the integration
+SETTINGS_FILE = "einstellungen.json"  # copy of the settings in the data folder (survives re-installing)
 
 # Options
 CONF_BASE_URL = "base_url"  # public address for links and link previews (empty = HA's external URL)
 CONF_LANGUAGE = "language"  # language of the public survey pages: de | en
-CONF_RECIPIENTS = "recipients"  # notify services that may get a push message for new answers
+CONF_NOTIFY = "notify"  # push targets: {"hidden": [...], "names": {id: name}, "starred": [...]}
 CONF_PANEL_TITLE = "panel_title"  # empty = "Umfragen" / "Surveys" by system language
 CONF_PANEL_ICON = "panel_icon"
 
@@ -28,7 +29,7 @@ DEFAULT_ICON = "mdi:clipboard-text-outline"
 DEFAULT_OPTIONS = {
     CONF_BASE_URL: "",
     CONF_LANGUAGE: "",  # empty = by system language
-    CONF_RECIPIENTS: [],
+    CONF_NOTIFY: {"hidden": [], "names": {}, "starred": []},
     CONF_PANEL_TITLE: "",
     CONF_PANEL_ICON: DEFAULT_ICON,
 }

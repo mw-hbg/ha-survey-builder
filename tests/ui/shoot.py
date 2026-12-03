@@ -69,6 +69,28 @@ window.__hass = hass;
 </script></body></html>"""
 
 
+SETTINGS_ACTIONS = ("einstellungen_lesen", "einstellungen_speichern", "ziele", "ziel_stern")
+TARGETS = [
+    {"id": "phone", "art": "dienst", "person": "", "standard_name": "Phone", "name": "Phone", "sichtbar": True, "stern": True},
+    {"id": "tablet", "art": "dienst", "person": "", "standard_name": "Tablet", "name": "Tablet", "sichtbar": True, "stern": False},
+    {"id": "notify.tv", "art": "entitaet", "person": "", "standard_name": "TV", "name": "Living room TV", "sichtbar": False, "stern": False},
+]
+
+
+def settings_stub(action: str, msg: dict) -> dict:
+    """The settings live in the integration (runtime.py), not in the core: a fixed answer is enough for the page."""
+    if action == "einstellungen_lesen":
+        return {
+            "erfolg": True,
+            "einstellungen": {"base_url": "", "language": "", "panel_title": "", "panel_icon": "mdi:clipboard-text-outline"},
+            "ziele": TARGETS,
+            "info": {"version": "0.0.0", "webhook": "/api/webhook/x", "adresse": "https://example.org", "daten": "umfragen/", "seiten": "www/umfragen/"},
+        }
+    if action == "einstellungen_speichern":
+        return {"erfolg": True, "neu_geladen": False}
+    return {"erfolg": True, "ziele": [t for t in TARGETS if t["sichtbar"]] if action == "ziele" else TARGETS}
+
+
 def server(base: str, www: str):
     cfg = core.Einstellungen(
         basis=base,
@@ -100,7 +122,10 @@ def server(base: str, www: str):
                     )
                 else:
                     args.update({k: msg.get(k) for k in ("daten", "status", "antwort_id", "basis", "aenderungen")})
-                result = core.kern(cfg, action, args)
+                if action in SETTINGS_ACTIONS:
+                    result = settings_stub(action, msg)
+                else:
+                    result = core.kern(cfg, action, args)
                 result["kurzlinks_aktiv"] = True
                 body = json.dumps(result).encode()
             else:
@@ -253,6 +278,7 @@ def main() -> int:
                         "editor": ("Bearbeiten", "Edit"),
                         "results": ("Ergebnisse", "Results"),
                         "shortlinks": ("Kurzlinks", "Short links"),
+                        "settings": ("Einstellungen", "Settings"),
                     }
                     for view, names in labels.items():
                         page.close()

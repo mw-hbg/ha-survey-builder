@@ -18,32 +18,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Optionen Umfrage-Baukasten",
-        "data": {
-          "base_url": "Öffentliche Adresse",
-          "language": "Sprache der öffentlichen Seiten",
-          "recipients": "Push-Nachrichten bei neuen Antworten",
-          "panel_title": "Name in der Seitenleiste",
-          "panel_icon": "Symbol in der Seitenleiste"
-        },
-        "data_description": {
-          "base_url": "Für Links, QR-Codes und die Vorschau beim Teilen (nur Schema und Hostname, z. B. deine DuckDNS- oder Nabu-Casa-Adresse). Leer = externe URL von Home Assistant.",
-          "language": "Knöpfe und Hinweise auf den Umfrageseiten, die Passwortseite von Kurzlinks und die Seite „nicht gefunden“.",
-          "recipients": "Benachrichtigungsdienste, die du je Umfrage auswählen kannst (z. B. mobile_app_mein_handy).",
-          "panel_title": "Leer = „Umfragen“ (auf Englisch „Surveys“)."
-        }
-      }
-    },
-    "error": {
-      "invalid_url": "Bitte eine Adresse eingeben, die mit http oder https beginnt, mit Hostnamen und ohne Pfad."
-    }
-  },
-  "selector": {
-    "language": {
-      "options": {
-        "auto": "Wie Home Assistant",
-        "de": "Deutsch",
-        "en": "Englisch"
+        "title": "Einstellungen Umfrage-Baukasten",
+        "description": "Alle Einstellungen (öffentliche Adresse, Sprache, Eintrag in der Seitenleiste, Push-Nachrichten) findest du auf der Seite des Baukastens: Öffne **Umfragen** in der Seitenleiste und wähle **Einstellungen**."
       }
     }
   },

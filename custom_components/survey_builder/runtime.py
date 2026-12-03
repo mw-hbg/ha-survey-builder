@@ -10,10 +10,21 @@ import time
 from typing import Any
 
 from aiohttp import web
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from . import core
-from .const import EXPORT_URL, MAX_PER_MINUTE, MAX_TOTAL_MINUTE, MIN_TIME_MS, PANEL_URL
+from . import core, settings
+from .const import (
+    CONF_NOTIFY,
+    DATA_FOLDER,
+    DEFAULT_OPTIONS,
+    EXPORT_URL,
+    MAX_PER_MINUTE,
+    MAX_TOTAL_MINUTE,
+    MIN_TIME_MS,
+    PANEL_URL,
+    PUBLIC_FOLDER,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,6 +63,20 @@ ACTIONS = (
     "export_status",
     "hochladen",
     "baukasten",
+    "einstellungen_lesen",
+    "einstellungen_speichern",
+    "ziele",
+    "ziel_stern",
+)
+# Only for the sidebar page (administrators), not for automations and AI assistants
+PAGE_ONLY_ACTIONS = (
+    "hochladen",
+    "export_start",
+    "export_status",
+    "einstellungen_lesen",
+    "einstellungen_speichern",
+    "ziele",
+    "ziel_stern",
 )
 
 EXPORT_VALID = 600  # seconds a one-time export key is valid
@@ -67,9 +92,11 @@ def export_folder() -> str:
 class Runtime:
     """Everything the entry needs while it is loaded."""
 
-    def __init__(self, hass: HomeAssistant, cfg: core.Einstellungen) -> None:
+    def __init__(self, hass: HomeAssistant, cfg: core.Einstellungen, entry: ConfigEntry, version: str = "") -> None:
         self.hass = hass
         self.cfg = cfg
+        self.entry = entry
+        self.version = version
         self._exports: dict[str, dict] = {}
         self._rate: dict[str, int] = {}
         self.card_config: dict = {}
@@ -79,13 +106,90 @@ class Runtime:
         """One action of the core (blocking file work in the executor)."""
         if action in ("export_start", "export_status"):
             return await self._export_manage(action, args.get("daten"))
+        if action in ("einstellungen_lesen", "einstellungen_speichern", "ziele", "ziel_stern"):
+            return await self._settings(action, args)
         if action == "link_neu":
             args = {**args, "panels": list(self.hass.data.get("frontend_panels", {}).keys())}
+        self._refresh_targets()
         result = await self.hass.async_add_executor_job(core.kern, self.cfg, action, args)
         if isinstance(result, dict):
             # short links are built in now – they always work while the integration is loaded
             result["kurzlinks_aktiv"] = True
         return result
+
+    # -------------------------------------------------------------- settings
+    @property
+    def options(self) -> dict:
+        return {key: self.entry.options.get(key, default) for key, default in DEFAULT_OPTIONS.items()}
+
+    def _refresh_targets(self) -> None:
+        """Surveys may choose every notify target that exists now (also the hidden ones, if already chosen)."""
+        known = {t["id"]: t["id"] for t in settings.list_targets(self.hass, self.options.get(CONF_NOTIFY))}
+        self.cfg.benachrichtigung.clear()
+        self.cfg.benachrichtigung.update(known)
+
+    def _targets(self) -> list[dict]:
+        return settings.list_targets(self.hass, self.options.get(CONF_NOTIFY))
+
+    async def _save_options(self, options: dict) -> None:
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
+        try:
+            await self.hass.async_add_executor_job(settings.save_file, self.hass.config.config_dir, options)
+        except OSError as err:  # the copy is a convenience, never an error for the administrator
+            _LOGGER.warning("Could not save the copy of the settings: %s", err)
+
+    async def _settings(self, action: str, args: dict) -> dict:
+        options = self.options
+        if action == "ziele":
+            return {"erfolg": True, "ziele": self._targets()}
+        if action == "einstellungen_lesen":
+            return {
+                "erfolg": True,
+                "einstellungen": {k: options.get(k) for k in DEFAULT_OPTIONS if k != CONF_NOTIFY},
+                "ziele": self._targets(),
+                "info": {
+                    "version": self.version,
+                    "webhook": "/api/webhook/" + self.cfg.webhook_id,
+                    "adresse": self.cfg.basis_url,
+                    "daten": DATA_FOLDER + "/",
+                    "seiten": "/".join(PUBLIC_FOLDER) + "/",
+                },
+            }
+        if action == "ziel_stern":
+            target = args.get("id")
+            notify = settings.sanitize_notify(options.get(CONF_NOTIFY))
+            if not isinstance(target, str) or not settings.TARGET_RE.match(target):
+                return {"erfolg": False, "fehler": "Ungültiges Ziel"}
+            stars = [x for x in notify["starred"] if x != target]
+            if args.get("stern"):
+                stars.append(target)
+            await self._save_options({**options, CONF_NOTIFY: {**notify, "starred": stars}})
+            return {"erfolg": True, "ziele": self._targets()}
+        # einstellungen_speichern
+        try:
+            new = settings.sanitize(args.get("daten"), options)
+        except settings.SettingsError as err:
+            german = (self.hass.config.language or "").startswith("de")
+            text = {
+                "invalid_url": (
+                    "Bitte eine Adresse mit http oder https und Hostname angeben, ohne Pfad.",
+                    "Please enter an address with http or https and a host name, without a path.",
+                ),
+                "invalid_language": ("Ungültige Sprache.", "Invalid language."),
+                "invalid_icon": (
+                    "Ungültiges Symbol (z. B. mdi:clipboard-text-outline).",
+                    "Invalid icon (e.g. mdi:clipboard-text-outline).",
+                ),
+            }.get(str(err), ("Ungültige Einstellung.", "Invalid setting."))
+            return {"erfolg": False, "fehler": text[0 if german else 1], "feld": err.field}
+        structural = {k: v for k, v in new.items() if k != CONF_NOTIFY} != {
+            k: v for k, v in options.items() if k != CONF_NOTIFY
+        }
+        await self._save_options(new)
+        if structural:
+            # address, language, sidebar entry: the entry is set up again with the new values
+            await self.hass.config_entries.async_reload(self.entry.entry_id)
+        return {"erfolg": True, "neu_geladen": structural}
 
     # --------------------------------------------------------------- exports
     async def _export_manage(self, action: str, data: Any) -> dict:
@@ -213,20 +317,32 @@ class Runtime:
                 parts.append("fully booked" if rest <= 0 else f"{rest} {'place' if rest == 1 else 'places'} left")
         title = ("Neue Antwort: " if german else "New answer: ") + e["titel"]
         url = "/" + PANEL_URL
+        message = " · ".join(parts)
         for target in e["benachrichtigung"]:
-            if not self.hass.services.has_service("notify", target):
-                _LOGGER.warning("Notify service notify.%s does not exist", target)
-                continue
             try:
+                if "." in target:  # notify entity
+                    if self.hass.states.get(target) is None:
+                        _LOGGER.warning("Notify entity %s does not exist", target)
+                        continue
+                    await self.hass.services.async_call(
+                        "notify",
+                        "send_message",
+                        {"entity_id": target, "title": title, "message": message},
+                        blocking=False,
+                    )
+                    continue
+                if not self.hass.services.has_service("notify", target):
+                    _LOGGER.warning("Notify service notify.%s does not exist", target)
+                    continue
                 await self.hass.services.async_call(
                     "notify",
                     target,
                     {
                         "title": title,
-                        "message": " · ".join(parts),
+                        "message": message,
                         "data": {"url": url, "clickAction": url, "group": "umfragen", "tag": "umfrage-" + e["id"]},
                     },
                     blocking=False,
                 )
             except Exception as err:  # noqa: BLE001 – one failing phone must not stop the others
-                _LOGGER.warning("Push message to notify.%s failed: %s", target, err)
+                _LOGGER.warning("Push message to %s failed: %s", target, err)

@@ -41,15 +41,18 @@ Requirements: Home Assistant 2026.11 or newer. For people outside your home
 network, Home Assistant must be reachable from the internet (e.g. Home Assistant
 Cloud, a reverse proxy or a tunnel).
 
-### Options
+### Settings
 
-Settings → Devices & services → Survey Builder → **Configure**:
+Everything is set on the **Settings** button on the start page of the builder (the
+dialog under Devices & services → Survey Builder → *Configure* only points there).
+The settings are also saved as a file in the data folder and taken over again after a
+new installation.
 
 | Option | Meaning |
 |---|---|
 | Public address | Address used in links, QR codes and link previews. Empty = Home Assistant's external URL. |
 | Language of the public pages | German or English (default: like Home Assistant). The builder itself follows the language of each user. |
-| Push messages for new answers | Notify services (e.g. `mobile_app_my_phone`) you can choose per survey. |
+| Push messages | All notify services and notify entities of Home Assistant. Choose which ones are offered (all by default), give them your own names and mark favourites with a star (they are listed first). Per survey you pick one or more of them. |
 | Name / icon in the sidebar | Default "Surveys" (German "Umfragen"). |
 
 ### Where the data lives
@@ -144,15 +147,18 @@ Voraussetzungen: Home Assistant 2026.11 oder neuer. Damit Personen außerhalb
 deines Heimnetzes antworten können, muss Home Assistant aus dem Internet
 erreichbar sein (z. B. Home Assistant Cloud, Reverse-Proxy oder Tunnel).
 
-### Optionen
+### Einstellungen
 
-Einstellungen → Geräte & Dienste → Survey Builder → **Konfigurieren**:
+Alles wird über den Knopf **Einstellungen** auf der Startseite des Baukastens eingestellt
+(der Dialog unter Geräte & Dienste → Survey Builder → *Konfigurieren* verweist nur dorthin).
+Die Einstellungen werden zusätzlich als Datei im Datenordner gesichert und bei einer
+Neuinstallation wieder übernommen.
 
 | Option | Bedeutung |
 |---|---|
 | Öffentliche Adresse | Adresse für Links, QR-Codes und die Vorschau beim Teilen. Leer = externe URL von Home Assistant. |
 | Sprache der öffentlichen Seiten | Deutsch oder Englisch (Standard: wie Home Assistant). Der Baukasten selbst folgt der Sprache der jeweiligen Person. |
-| Push-Nachrichten bei neuen Antworten | Benachrichtigungsdienste (z. B. `mobile_app_mein_handy`), die du je Umfrage auswählen kannst. |
+| Push-Nachrichten | Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Du legst fest, welche angeboten werden (standardmäßig alle), vergibst eigene Namen und markierst Favoriten mit einem Stern (sie stehen ganz oben). Je Umfrage wählst du ein oder mehrere Ziele. |
 | Name / Symbol in der Seitenleiste | Standard „Umfragen“ (auf Englisch „Surveys“). |
 
 ### Wo die Daten liegen

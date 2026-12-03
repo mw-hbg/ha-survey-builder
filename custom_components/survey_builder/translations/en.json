@@ -27,7 +27,7 @@
           "panel_icon": "Icon in the sidebar"
         },
         "data_description": {
-          "base_url": "Used for links, QR codes and link previews, e.g. https://example.duckdns.org. Empty = Home Assistant's external URL.",
+          "base_url": "Used for links, QR codes and link previews (only scheme and host name, e.g. your DuckDNS or Nabu Casa address). Empty = Home Assistant's external URL.",
           "language": "Buttons and notes on the survey pages, the password page of short links and the 'not found' page.",
           "recipients": "Notify services you can choose per survey (e.g. mobile_app_my_phone).",
           "panel_title": "Empty = \"Surveys\" (\"Umfragen\" in German)."
@@ -35,7 +35,7 @@
       }
     },
     "error": {
-      "invalid_url": "Please enter an address like https://example.com (without a path)."
+      "invalid_url": "Please enter an address that starts with http or https, with a host name and without a path."
     }
   },
   "selector": {

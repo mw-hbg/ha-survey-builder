@@ -27,7 +27,7 @@
           "panel_icon": "Symbol in der Seitenleiste"
         },
         "data_description": {
-          "base_url": "Für Links, QR-Codes und die Vorschau beim Teilen, z. B. https://beispiel.duckdns.org. Leer = externe URL von Home Assistant.",
+          "base_url": "Für Links, QR-Codes und die Vorschau beim Teilen (nur Schema und Hostname, z. B. deine DuckDNS- oder Nabu-Casa-Adresse). Leer = externe URL von Home Assistant.",
           "language": "Knöpfe und Hinweise auf den Umfrageseiten, die Passwortseite von Kurzlinks und die Seite „nicht gefunden“.",
           "recipients": "Benachrichtigungsdienste, die du je Umfrage auswählen kannst (z. B. mobile_app_mein_handy).",
           "panel_title": "Leer = „Umfragen“ (auf Englisch „Surveys“)."
@@ -35,7 +35,7 @@
       }
     },
     "error": {
-      "invalid_url": "Bitte eine Adresse wie https://beispiel.de eingeben (ohne Pfad)."
+      "invalid_url": "Bitte eine Adresse eingeben, die mit http oder https beginnt, mit Hostnamen und ohne Pfad."
     }
   },
   "selector": {

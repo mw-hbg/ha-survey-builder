@@ -1,0 +1,13 @@
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "ASYNC"]
+ignore = ["SIM105"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ASYNC230", "ASYNC240", "SIM115"]
+
+[tool.ruff.format]
+exclude = ["custom_components/survey_builder/core.py"]

@@ -1,0 +1,10 @@
+{
+  "services": {
+    "manage": {
+      "service": "mdi:clipboard-edit-outline"
+    },
+    "build": {
+      "service": "mdi:clipboard-plus-outline"
+    }
+  }
+}

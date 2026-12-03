@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# screenshots of local checks
+/*.png
+
+# UI screenshot check (tests/ui): pictures are never committed
+tests/ui/out/
+/shots/
+/old-shots/
+/diff/

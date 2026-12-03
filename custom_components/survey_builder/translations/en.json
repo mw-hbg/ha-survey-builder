@@ -1,0 +1,114 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Survey Builder",
+        "description": "Build surveys in Home Assistant, publish them as public pages and evaluate the answers. After setting up, open **Surveys** in the sidebar (administrators only)."
+      },
+      "takeover": {
+        "title": "Survey Builder",
+        "description": "Found {surveys} existing surveys. They are taken over unchanged – public pages, short links, answers and passwords stay as they are.\n\nBefore you continue, the former setup must be switched off (see the documentation, section \"Moving from the Pyscript version\")."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Survey Builder is already set up.",
+      "already_configured": "Survey Builder is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Survey Builder options",
+        "data": {
+          "base_url": "Public address",
+          "language": "Language of the public pages",
+          "recipients": "Push messages for new answers",
+          "panel_title": "Name in the sidebar",
+          "panel_icon": "Icon in the sidebar"
+        },
+        "data_description": {
+          "base_url": "Used for links, QR codes and link previews, e.g. https://example.duckdns.org. Empty = Home Assistant's external URL.",
+          "language": "Buttons and notes on the survey pages, the password page of short links and the 'not found' page.",
+          "recipients": "Notify services you can choose per survey (e.g. mobile_app_my_phone).",
+          "panel_title": "Empty = \"Surveys\" (\"Umfragen\" in German)."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Please enter an address like https://example.com (without a path)."
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Like Home Assistant",
+        "de": "German",
+        "en": "English"
+      }
+    }
+  },
+  "issues": {
+    "webhook_in_use": {
+      "title": "Survey Builder waits for the former setup",
+      "description": "The webhook of your surveys is still used by the former Pyscript script (pyscript/umfragen.py). Remove or rename that file – Survey Builder then starts by itself within a few minutes and receives the answers."
+    },
+    "old_pyscript": {
+      "title": "Former survey script still active",
+      "description": "The services of the former Pyscript script pyscript/umfragen.py still exist. Remove or rename that file so that only Survey Builder works with your surveys."
+    },
+    "old_shortlinks": {
+      "title": "Former short-link integration still active",
+      "description": "The integration \"umfrage_kurzlink\" is still loaded. Short links are part of Survey Builder now: delete the folder custom_components/umfrage_kurzlink, remove the line `umfrage_kurzlink:` from configuration.yaml and restart Home Assistant."
+    },
+    "old_card": {
+      "title": "Former survey card still loaded",
+      "description": "The dashboard resource /local/umfragen-card.js is still registered. Survey Builder brings the card itself: remove the resource under Settings → Dashboards → ⋮ → Resources, and the old dashboard if you no longer need it."
+    }
+  },
+  "services": {
+    "manage": {
+      "name": "Manage surveys",
+      "description": "Runs one action of the survey builder and returns its result (administrators only). Actions and data format: see FORMAT.md.",
+      "fields": {
+        "action": {
+          "name": "Action",
+          "description": "e.g. liste, neu, lesen, speichern, veroeffentlichen, status, ergebnisse, archivieren, papierkorb."
+        },
+        "survey_id": {
+          "name": "Survey ID",
+          "description": "12 hex characters (from the action liste or neu)."
+        },
+        "data": {
+          "name": "Data",
+          "description": "Survey definition (neu, speichern) or link data (link_neu, link_aendern)."
+        },
+        "status": {
+          "name": "Status",
+          "description": "aktiv or geschlossen (action status)."
+        },
+        "answer_id": {
+          "name": "Answer ID",
+          "description": "One answer (antwort_loeschen, antwort_wiederherstellen, antwort_endgueltig)."
+        },
+        "base_rev": {
+          "name": "Base revision",
+          "description": "Optional for speichern: rev of the loaded state (protection against overwriting)."
+        }
+      }
+    },
+    "build": {
+      "name": "Build a survey step by step",
+      "description": "Changes the draft of a survey card by card (for assistants and automations). Nothing is published automatically.",
+      "fields": {
+        "survey_id": {
+          "name": "Survey ID",
+          "description": "12 hex characters."
+        },
+        "changes": {
+          "name": "Changes",
+          "description": "List of operations: {op: umfrage, felder}, {op: hinzufuegen, karte, position|nach|vor}, {op: aendern, id, felder}, {op: verschieben, id, position|nach|vor}, {op: entfernen, id}."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Umfrage-Baukasten",
+        "description": "Umfragen in Home Assistant bauen, als öffentliche Seite veröffentlichen und die Antworten auswerten. Nach der Einrichtung findest du **Umfragen** in der Seitenleiste (nur für Administratoren)."
+      },
+      "takeover": {
+        "title": "Umfrage-Baukasten",
+        "description": "{surveys} vorhandene Umfragen gefunden. Sie werden unverändert übernommen – öffentliche Seiten, Kurzlinks, Antworten und Passwörter bleiben, wie sie sind.\n\nVorher muss die bisherige Einrichtung abgeschaltet sein (siehe Dokumentation, Abschnitt „Umstieg von der Pyscript-Fassung“)."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Der Umfrage-Baukasten ist bereits eingerichtet.",
+      "already_configured": "Der Umfrage-Baukasten ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen Umfrage-Baukasten",
+        "data": {
+          "base_url": "Öffentliche Adresse",
+          "language": "Sprache der öffentlichen Seiten",
+          "recipients": "Push-Nachrichten bei neuen Antworten",
+          "panel_title": "Name in der Seitenleiste",
+          "panel_icon": "Symbol in der Seitenleiste"
+        },
+        "data_description": {
+          "base_url": "Für Links, QR-Codes und die Vorschau beim Teilen, z. B. https://beispiel.duckdns.org. Leer = externe URL von Home Assistant.",
+          "language": "Knöpfe und Hinweise auf den Umfrageseiten, die Passwortseite von Kurzlinks und die Seite „nicht gefunden“.",
+          "recipients": "Benachrichtigungsdienste, die du je Umfrage auswählen kannst (z. B. mobile_app_mein_handy).",
+          "panel_title": "Leer = „Umfragen“ (auf Englisch „Surveys“)."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Bitte eine Adresse wie https://beispiel.de eingeben (ohne Pfad)."
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Wie Home Assistant",
+        "de": "Deutsch",
+        "en": "Englisch"
+      }
+    }
+  },
+  "issues": {
+    "webhook_in_use": {
+      "title": "Umfrage-Baukasten wartet auf die bisherige Einrichtung",
+      "description": "Der Webhook deiner Umfragen wird noch vom bisherigen Pyscript-Skript (pyscript/umfragen.py) benutzt. Entferne oder benenne diese Datei um – der Umfrage-Baukasten startet dann innerhalb weniger Minuten von selbst und nimmt die Antworten entgegen."
+    },
+    "old_pyscript": {
+      "title": "Bisheriges Umfrage-Skript noch aktiv",
+      "description": "Die Dienste des bisherigen Pyscript-Skripts pyscript/umfragen.py gibt es noch. Entferne oder benenne die Datei um, damit nur noch der Umfrage-Baukasten mit deinen Umfragen arbeitet."
+    },
+    "old_shortlinks": {
+      "title": "Bisherige Kurzlink-Integration noch aktiv",
+      "description": "Die Integration „umfrage_kurzlink“ ist noch geladen. Kurzlinks sind jetzt Teil des Umfrage-Baukastens: Lösche den Ordner custom_components/umfrage_kurzlink, entferne die Zeile `umfrage_kurzlink:` aus der configuration.yaml und starte Home Assistant neu."
+    },
+    "old_card": {
+      "title": "Bisherige Umfrage-Karte noch geladen",
+      "description": "Die Dashboard-Ressource /local/umfragen-card.js ist noch eingetragen. Der Umfrage-Baukasten bringt die Karte selbst mit: Entferne die Ressource unter Einstellungen → Dashboards → ⋮ → Ressourcen und das alte Dashboard, wenn du es nicht mehr brauchst."
+    }
+  },
+  "services": {
+    "manage": {
+      "name": "Umfragen verwalten",
+      "description": "Führt eine Aktion des Umfrage-Baukastens aus und gibt das Ergebnis zurück (nur Administratoren). Aktionen und Datenformat: siehe FORMAT.md.",
+      "fields": {
+        "action": {
+          "name": "Aktion",
+          "description": "z. B. liste, neu, lesen, speichern, veroeffentlichen, status, ergebnisse, archivieren, papierkorb."
+        },
+        "survey_id": {
+          "name": "Umfrage-ID",
+          "description": "12 Hex-Zeichen (aus der Aktion liste oder neu)."
+        },
+        "data": {
+          "name": "Daten",
+          "description": "Umfrage-Definition (neu, speichern) bzw. Link-Daten (link_neu, link_aendern)."
+        },
+        "status": {
+          "name": "Status",
+          "description": "aktiv oder geschlossen (Aktion status)."
+        },
+        "answer_id": {
+          "name": "Antwort-ID",
+          "description": "Eine Antwort (antwort_loeschen, antwort_wiederherstellen, antwort_endgueltig)."
+        },
+        "base_rev": {
+          "name": "Basis-Stand",
+          "description": "Optional bei speichern: rev des geladenen Stands (Schutz vor Überschreiben)."
+        }
+      }
+    },
+    "build": {
+      "name": "Umfrage Schritt für Schritt bauen",
+      "description": "Ändert den Entwurf einer Umfrage Karte für Karte (für Assistenten und Automationen). Veröffentlicht wird nicht automatisch.",
+      "fields": {
+        "survey_id": {
+          "name": "Umfrage-ID",
+          "description": "12 Hex-Zeichen."
+        },
+        "changes": {
+          "name": "Änderungen",
+          "description": "Liste von Operationen: {op: umfrage, felder}, {op: hinzufuegen, karte, position|nach|vor}, {op: aendern, id, felder}, {op: verschieben, id, position|nach|vor}, {op: entfernen, id}."
+        }
+      }
+    }
+  }
+}

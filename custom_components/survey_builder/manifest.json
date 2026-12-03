@@ -1,0 +1,28 @@
+{
+  "domain": "survey_builder",
+  "name": "Survey Builder",
+  "after_dependencies": [
+    "lovelace",
+    "mobile_app",
+    "notify",
+    "person"
+  ],
+  "codeowners": [
+    "@mw-hbg"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "webhook",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/mw-hbg/ha-survey-builder",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/mw-hbg/ha-survey-builder/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.0.0"
+}

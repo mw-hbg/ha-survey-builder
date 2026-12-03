@@ -1,0 +1,56 @@
+name: UI
+
+# Screenshots of the sidebar page (list, editor, results, short links) and of a
+# public survey page in German and English, in a fake Home Assistant with the
+# real core (tests/ui/shoot.py). Fails on JavaScript errors; German text left
+# in the English interface is listed in the job summary. Pictures are only kept
+# as workflow artifacts, nothing is committed.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Playwright
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Take screenshots
+        run: python tests/ui/shoot.py --out shots
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### UI check"
+            echo '```json'
+            cat shots/errors.json 2>/dev/null || echo "no result"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f shots/errors.json ] && python3 -c "import json,sys; d=json.load(open('shots/errors.json')); sys.exit(1 if d.get('german_in_english') or d.get('german_public') else 0)"; then :; else
+            echo "::warning::German text left in the English interface (see summary)"
+          fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots
+          path: shots/
+          if-no-files-found: warn
+          retention-days: 30

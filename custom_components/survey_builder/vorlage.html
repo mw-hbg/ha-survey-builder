@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>{{TITEL}}</title>
+<!--UMFRAGE_KOPF-->
+<style>
+:root{
+  /* Farben wie im Home-Assistant-Standarddesign */
+  --akzent:#009AC7;
+  --bg:#FAFAFA; --karte:#ffffff; --text:#141414; --text2:#5e5e5e; --linie:#e0e0e0;
+  --fehler:#db4437; --fehler-hell:#fbe9e7; --radius:12px;
+  /* aus der Akzentfarbe gemischt – passt im hellen und dunklen Design und bei jeder Umfragefarbe */
+  --akzent-hell:color-mix(in srgb,var(--akzent) 13%,var(--karte));
+  --akzent-text:color-mix(in srgb,var(--akzent) 72%,var(--text));
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#111111; --karte:#1c1c1c; --text:#e1e1e1; --text2:#9b9b9b; --linie:#333333; --fehler:#ff7a6e; --fehler-hell:#3a1f1f; }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  padding:16px 12px calc(32px + env(safe-area-inset-bottom));}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.karte{background:var(--karte);border:1px solid var(--linie);border-radius:var(--radius);padding:20px 18px;position:relative;overflow:hidden}
+@media (min-width:600px){ body{padding:28px 20px 48px} .karte{padding:24px 26px} }
+.kopfbild{width:100%;aspect-ratio:4/1;object-fit:cover;border-radius:var(--radius);display:block;border:1px solid var(--linie)}
+.titelkarte{border-top:9px solid var(--akzent)}
+.titelkarte h1{font-size:clamp(24px,5.5vw,32px);line-height:1.2;margin:0 0 10px;font-weight:600;letter-spacing:-.01em}
+.titelkarte .beschr{color:var(--text)}
+.hinweis-pflicht{margin-top:14px;padding-top:12px;border-top:1px solid var(--linie);font-size:14px;color:var(--fehler)}
+.frist{display:inline-block;margin-top:10px;font-size:14px;background:var(--akzent-hell);color:var(--akzent-text);padding:4px 10px;border-radius:999px;font-weight:600}
+.abschnitt{border-left:6px solid var(--akzent)}
+.abschnitt h2{margin:0 0 4px;font-size:21px;font-weight:600}
+.frage-titel{font-size:17px;font-weight:600;margin:0 0 4px;line-height:1.35}
+.stern{color:var(--fehler);margin-left:3px}
+.frage-text{color:var(--text2);font-size:15px;margin:0 0 6px}
+.text{white-space:normal;word-wrap:break-word}
+.text a{color:var(--akzent-text)}
+.feld{margin-top:12px}
+input[type=text],textarea{width:100%;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1.5px solid var(--linie);
+  padding:10px 2px;border-radius:0;outline:none;transition:border-color .15s}
+textarea{min-height:96px;resize:vertical;border:1.5px solid var(--linie);border-radius:10px;padding:10px 12px}
+input[type=text]:focus,textarea:focus{border-color:var(--akzent)}
+.optionen{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.opt{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:10px;cursor:pointer;min-height:48px;-webkit-tap-highlight-color:transparent}
+.opt:hover{background:var(--akzent-hell)}
+.opt input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--akzent);cursor:pointer}
+.opt span{flex:1}
+.sonst-feld{margin-left:42px;width:calc(100% - 42px)!important}
+.leeren{background:none;border:0;color:var(--text2);font:inherit;font-size:14px;padding:8px 0;cursor:pointer;text-decoration:underline}
+.sterne{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
+.sterne button{background:none;border:0;padding:4px;font-size:40px;line-height:1;cursor:pointer;color:var(--linie);-webkit-tap-highlight-color:transparent;transition:transform .1s}
+.sterne button.an{color:#f5b400}
+.sterne button:active{transform:scale(.9)}
+.skala{margin-top:12px}
+.skala-reihe{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px}
+.skala-reihe button{font:inherit;font-weight:600;min-height:46px;border:1.5px solid var(--linie);background:transparent;color:inherit;border-radius:10px;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+.skala-reihe button.an{background:var(--akzent);border-color:var(--akzent);color:var(--auf-akzent,#fff)}
+.skala-labels{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--text2);margin-top:6px}
+.skala-labels span:last-child{text-align:right}
+@media (max-width:480px){ .skala-reihe.lang{grid-template-columns:repeat(var(--h),1fr)} }
+.medium img,.medium video{width:100%;height:auto;border-radius:10px;display:block;background:#000}
+.medium .yt{position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000}
+.medium .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.medium figcaption{font-size:14px;color:var(--text2);margin-top:8px}
+.medium .frage-titel{margin-bottom:10px}
+.fehlt{border-color:var(--fehler)}
+.fehlt::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--fehler)}
+.fehlermeldung{display:none;color:var(--fehler);font-size:14px;margin-top:10px;align-items:center;gap:6px}
+.fehlt .fehlermeldung{display:flex}
+.hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
+.aktionen{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 26px;min-height:48px;cursor:pointer;background:var(--akzent);color:var(--auf-akzent,#fff)}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.zweit{background:transparent;color:var(--akzent-text);padding:12px 8px}
+.datenschutz{font-size:13px;color:var(--text2)}
+.datenschutz summary{cursor:pointer;padding:6px 0}
+.status{text-align:center;padding:36px 22px}
+.status h2{margin:0 0 8px;font-size:22px}
+.vorschau-band{background:#fff4ce;color:#5c4500;border:1px solid #f0d67b;border-radius:10px;padding:10px 14px;font-size:14px;text-align:center}
+.fuss{text-align:center;font-size:12px;color:var(--text2);margin-top:6px}
+.sendefehler{color:var(--fehler);background:var(--fehler-hell);border-radius:10px;padding:10px 14px;font-size:14px;display:none}
+.schloss{display:flex;flex-direction:column;gap:14px}
+.schloss .zeile{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.schloss input{flex:1 1 200px;font-size:17px}
+.schloss .fehler-text{color:var(--fehler);font-size:14px;min-height:1em}
+.lade{display:flex;justify-content:center;padding:60px 0}
+.lade div{width:30px;height:30px;border:3px solid var(--linie);border-top-color:var(--akzent);border-radius:50%;animation:dreh .9s linear infinite}
+@keyframes dreh{to{transform:rotate(360deg)}}
+.plaetze{display:inline-block;margin:10px 0 0 6px;font-size:14px;background:var(--akzent-hell);color:var(--akzent-text);padding:4px 10px;border-radius:999px;font-weight:600}
+.hinweis-geraet{margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--akzent-hell);color:var(--text);font-size:14px}
+.opt.aus{opacity:.5;cursor:not-allowed}
+.opt.aus:hover{background:transparent}
+.rest{font-size:13px;color:var(--text2);white-space:nowrap}
+.opt.aus .rest{color:var(--fehler);font-weight:600}
+input[type=date],input[type=time],input[type=datetime-local],input[type=number]{font:inherit;color:inherit;background:transparent;border:0;
+  border-bottom:1.5px solid var(--linie);padding:10px 2px;border-radius:0;outline:none;min-height:46px;max-width:100%}
+input[type=date]:focus,input[type=time]:focus,input[type=datetime-local]:focus,input[type=number]:focus{border-color:var(--akzent)}
+input[type=number]{width:12em}
+.zahl-zeile{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.einheit{color:var(--text2)}
+.zahl-hinweis{font-size:13px;color:var(--text2);margin-top:6px}
+.raster{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.raster-zeile{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--linie)}
+.raster-zeile:last-child{border-bottom:0;padding-bottom:0}
+.raster-titel{font-weight:600;font-size:15px}
+.raster-wahl{display:flex;flex-wrap:wrap;gap:6px}
+.raster-wahl button{font:inherit;font-size:14px;min-height:42px;padding:6px 14px;border:1.5px solid var(--linie);background:transparent;color:inherit;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.raster-wahl button.an{background:var(--akzent);border-color:var(--akzent);color:var(--auf-akzent,#fff)}
+@media (min-width:700px){
+  .raster-zeile{flex-direction:row;align-items:center;gap:16px}
+  .raster-titel{flex:0 0 32%}
+}
+.seitenkopf{border-left:6px solid var(--akzent)}
+.seitenkopf h2{margin:0 0 4px;font-size:21px;font-weight:600}
+.fortschritt{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text2)}
+.fortschritt .spur{flex:1;height:6px;border-radius:3px;background:var(--linie);overflow:hidden}
+.fortschritt .spur div{height:100%;background:var(--akzent);transition:width .25s}
+.nav{display:flex;gap:10px;flex-wrap:wrap}
+.versteckt{display:none!important}
+#app>form,.seite{width:100%;max-width:none;margin:0}
+.hinweis-entwurf .leeren{padding:0;margin-left:2px;font-size:14px}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+(function(){
+"use strict";
+var U = /*UMFRAGE_DATEN*/null;
+var app = document.getElementById("app");
+var start = Date.now();
+var antworten = {};
+
+/* ---------------- Hilfsfunktionen ---------------- */
+// Sprache der Seite (Survey Builder): U.sprache = "en" zeigt englische Texte, sonst Deutsch
+var SPRACHE_EN={"Umfrage nicht gefunden": "Survey not found", "Rückmeldung bis ": "Please reply by ", " Uhr": "", " um ": " at ", "<strong>Vorschau</strong> – so sieht die Umfrage aus. Absenden ist hier ausgeschaltet.": "<strong>Preview</strong> – this is how the survey looks. Sending is switched off here.", "<br>Passwortschutz: Teilnehmer geben vorher das Passwort <strong>{0}</strong> ein.": "<br>Password protection: participants first enter the password <strong>{0}</strong>.", "Noch {0} von {1} Platz frei": "{0} of {1} place left", "Noch {0} von {1} Plätzen frei": "{0} of {1} places left", "ℹ️ Auf diesem Gerät wurde die Umfrage schon am {0} ausgefüllt. Du kannst trotzdem noch einmal teilnehmen – zum Beispiel für ein weiteres Kind.": "ℹ️ This survey was already filled in on this device on {0}. You can still take part again – for example for another child.", "Diese Umfrage ist geschlossen": "This survey is closed", "Es werden keine Antworten mehr angenommen.": "No more answers are accepted.", "Alle Plätze sind vergeben": "All places are taken", "Es werden keine weiteren Antworten mehr angenommen.": "No further answers are accepted.", "Du hast bereits teilgenommen": "You have already taken part", "Auf diesem Gerät wurde die Umfrage am {0} ausgefüllt. Pro Gerät ist nur eine Teilnahme möglich.": "This survey was filled in on this device on {0}. Only one answer per device is possible.", "Vielen Dank! Deine Antwort wurde gespeichert.": "Thank you! Your answer has been saved.", "Weitere Antwort senden": "Send another answer", "Bitte beantworte diese Frage.": "Please answer this question.", "Video": "Video", "Deine Antwort": "Your answer", "Antwort": "Answer", "Sonstiges:": "Other:", "ausgebucht": "fully booked", "ab {0}": "from {0}", "bis {0}": "to {0}", "noch {0} frei": "{0} left", "Bitte angeben": "Please specify", "Auswahl löschen": "Clear selection", " Stern": " star", " Sterne": " stars", "Datum": "Date", "Zahl": "Number", "Ganze Zahl": "Whole number", "Bitte gib eine gültige Zahl ein": "Please enter a valid number", "Bitte beantworte jede Zeile.": "Please answer every row.", "Pflichtfrage": "Required question", "* Pflichtfrage": "* Required question", "🔒 Diese Umfrage ist passwortgeschützt": "🔒 This survey is password protected", "Bitte gib das Passwort ein, das du zusammen mit dem Link bekommen hast.": "Please enter the password you received together with the link.", "Passwort": "Password", "Weiter": "Continue", "Dein Browser unterstützt die Passwortprüfung nicht. Bitte einen aktuellen Browser verwenden.": "Your browser does not support the password check. Please use a current browser.", "Prüfe …": "Checking …", "Das Passwort stimmt nicht.": "The password is not correct.", "💾 Deine Eingaben vom {0} wurden wiederhergestellt. ": "💾 Your entries from {0} have been restored. ", "Verwerfen und neu beginnen": "Discard and start over", "Gespeicherte Eingaben verwerfen und neu beginnen?": "Discard the saved entries and start over?", "Hinweis zum Datenschutz": "Privacy notice", "← Zurück": "← Back", "Absenden": "Send", "Formular leeren": "Clear form", "Alle Eingaben löschen?": "Delete all entries?", "Deine Eingaben werden bis zum Absenden nur auf diesem Gerät zwischengespeichert.": "Until you send them, your entries are only stored on this device.", "Vorschau: Alles ausgefüllt – in der echten Umfrage würde jetzt abgeschickt.": "Preview: everything is filled in – the real survey would be sent now.", "Wird gesendet …": "Sending …", "Deine Antwort konnte nicht bestätigt werden. Bitte warte eine Minute und sende sie dann noch einmal.": "Your answer could not be confirmed. Please wait a minute and then send it again.", "Die Umfrage wurde inzwischen geschlossen – deine Antwort konnte leider nicht mehr angenommen werden.": "The survey has been closed in the meantime – unfortunately your answer could no longer be accepted.", "Das Passwort der Umfrage wurde inzwischen geändert. Bitte lade die Seite neu und gib das neue Passwort ein.": "The survey's password has been changed in the meantime. Please reload the page and enter the new password.", "Die Umfrage wurde inzwischen geändert. Bitte lade die Seite neu und fülle sie noch einmal aus.": "The survey has been changed in the meantime. Please reload the page and fill it in again.", "Inzwischen sind alle Plätze vergeben – deine Antwort konnte leider nicht mehr angenommen werden.": "All places have been taken in the meantime – unfortunately your answer could no longer be accepted.", "Eine deiner gewählten Möglichkeiten ist inzwischen ausgebucht. Die Seite wird aktualisiert – bitte wähle neu.": "One of the options you chose is now fully booked. The page will be updated – please choose again.", "Deine Antwort wurde nicht angenommen. Bitte lade die Seite neu und versuche es noch einmal.": "Your answer was not accepted. Please reload the page and try again.", "Senden hat nicht geklappt. Bitte prüfe deine Internetverbindung und versuche es noch einmal.": "Sending did not work. Please check your internet connection and try again."};
+function T(s,a){var t=(U&&U.sprache==="en"&&SPRACHE_EN[s])||s;if(a)for(var i=0;i<a.length;i++)t=t.split("{"+i+"}").join(a[i]);return t;}
+function LOC(){return (U&&U.sprache==="en")?"en-GB":"de-DE";}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function fmt(s){
+  var t = esc(s||"");
+  t = t.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/(^|[\s(])_(.+?)_(?=[\s).,!?]|$)/g,"$1<em>$2</em>");
+  t = t.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+  return t.replace(/\n/g,"<br>");
+}
+function el(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+function farbenSetzen(){
+  document.documentElement.lang=(U&&U.sprache==="en")?"en":"de";
+  document.documentElement.style.setProperty("--akzent",U.farbe||"#009AC7");
+  document.documentElement.style.setProperty("--auf-akzent",aufFarbe(U.farbe||"#009AC7"));
+}
+// Schrift auf der Akzentfarbe: weiß, bei zu hellen Farben dunkel (Kontrast zu Weiß nach WCAG mindestens 2:1)
+function aufFarbe(hex){
+  var k=function(i){var c=parseInt(String(hex).slice(i,i+2),16)/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);};
+  var L=0.2126*k(1)+0.7152*k(3)+0.0722*k(5);
+  return 1.05/(L+0.05)>=2?"#fff":"#141414";
+}
+function zufall(n){var a=new Uint8Array(n/2);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");}
+function speicherLesen(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function speicherSchreiben(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function speicherLoeschen(k){try{localStorage.removeItem(k);}catch(e){}}
+function datumText(iso){var d=new Date(iso);return isNaN(d)?"":d.toLocaleDateString(LOC(),{day:"numeric",month:"long",year:"numeric"});}
+
+if(!U){app.innerHTML='<div class="karte status"><h2>'+T("Umfrage nicht gefunden")+'</h2></div>';return;}
+farbenSetzen();
+
+function fristVorbei(){
+  if(!U.frist) return false;
+  var f = new Date(U.frist); // lokale Zeit
+  return !isNaN(f) && Date.now() >= f.getTime() + 60000; // Frist gilt bis zum Ende der Minute
+}
+function fristText(){
+  if(!U.frist) return "";
+  var f = new Date(U.frist); if(isNaN(f)) return "";
+  return T("Rückmeldung bis ") + f.toLocaleDateString(LOC(),{weekday:"short",day:"numeric",month:"long",year:"numeric"}) +
+    (U.frist.slice(11)==="23:59" ? "" : ", " + f.toLocaleTimeString(LOC(),{hour:"2-digit",minute:"2-digit"}) + T(" Uhr"));
+}
+var teilnahmeSchluessel = function(){ return "umfrage-teilgenommen-"+U.token; };
+
+/* ---------------- Zwischenspeicher (nur auf diesem Gerät) ---------------- */
+// Eingaben werden laufend im Browser gesichert, damit beim Neuladen/Verlassen nichts verloren geht.
+// Nach dem Absenden wird der Zwischenstand gelöscht; alte Stände verfallen nach 30 Tagen.
+var ENTWURF_TAGE=30, entwurfPruefen=true, entwurfOffen=false, entwurfTimer=null, seiteJetzt=0;
+function entwurfSchluessel(){ return "umfrage-entwurf-"+U.token; }
+function hatInhalt(a){
+  return Object.keys(a||{}).some(function(id){
+    var w=a[id];
+    if(typeof w==="string") return w.trim()!=="";
+    if(typeof w==="number") return true;
+    if(w && Array.isArray(w.o)) return w.o.length>0 || !!(w.s||"").trim();
+    return !!w && typeof w==="object" && Object.keys(w).length>0;
+  });
+}
+function entwurfSichern(){
+  clearTimeout(entwurfTimer);
+  if(!entwurfOffen || U.vorschau) return;
+  entwurfOffen=false;
+  if(!hatInhalt(antworten)) return speicherLoeschen(entwurfSchluessel());
+  speicherSchreiben(entwurfSchluessel(), JSON.stringify({z:Date.now(), s:seiteJetzt, a:antworten}));
+}
+function merken(){ if(U.vorschau) return; entwurfOffen=true; clearTimeout(entwurfTimer); entwurfTimer=setTimeout(entwurfSichern,800); }
+function entwurfWeg(){ entwurfOffen=false; clearTimeout(entwurfTimer); speicherLoeschen(entwurfSchluessel()); }
+function entwurfLesen(){
+  try{
+    var e=JSON.parse(speicherLesen(entwurfSchluessel())||"null");
+    if(!e || typeof e.z!=="number" || !e.a || Date.now()-e.z > ENTWURF_TAGE*864e5) return null;
+    return e;
+  }catch(x){ return null; }
+}
+// Nur Antworten übernehmen, die zur aktuellen Fassung der Umfrage passen
+function entwurfBereinigen(a){
+  var r={}, m=kartenNachId();
+  var idListe=function(l){ return (l||[]).map(function(x){return x.id;}); };
+  var formate={datum:/^\d{4}-\d{2}-\d{2}$/, zeit:/^\d{2}:\d{2}$/, datumzeit:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/};
+  Object.keys(a||{}).forEach(function(id){
+    var k=m[id], w=a[id]; if(!k) return;
+    if(k.typ==="kurztext"||k.typ==="langtext"){ if(typeof w==="string") r[id]=w.slice(0,k.typ==="kurztext"?500:5000); }
+    else if(k.typ==="auswahl"){
+      if(!w || !Array.isArray(w.o)) return;
+      var ok=idListe(k.optionen); if(k.sonstiges) ok.push("_s");
+      var o=w.o.filter(function(x){return ok.indexOf(x)>=0;}); if(!k.mehrfach) o=o.slice(0,1);
+      r[id]={o:o, s:(k.sonstiges && typeof w.s==="string") ? w.s.slice(0,500) : ""};
+    }
+    else if(k.typ==="sterne"){ if(typeof w==="number" && w>=1 && w<=5 && Math.round(w)===w) r[id]=w; }
+    else if(k.typ==="skala"){ if(typeof w==="number" && w>=k.von && w<=k.bis && Math.round(w)===w) r[id]=w; }
+    else if(k.typ==="datum"){ if(typeof w==="string" && (formate[k.art]||formate.datum).test(w)) r[id]=w; }
+    else if(k.typ==="zahl"){ if(typeof w==="number" && isFinite(w)) r[id]=w; }
+    else if(k.typ==="raster"){
+      if(!w || typeof w!=="object") return;
+      var zs=idListe(k.zeilen), ss=idListe(k.spalten), z={};
+      Object.keys(w).forEach(function(zi){ if(zs.indexOf(zi)>=0 && ss.indexOf(w[zi])>=0) z[zi]=w[zi]; });
+      r[id]=z;
+    }
+  });
+  return r;
+}
+function zeitText(ms){
+  var d=new Date(ms);
+  return d.toLocaleDateString(LOC(),{day:"numeric",month:"long"})+T(" um ")+d.toLocaleTimeString(LOC(),{hour:"2-digit",minute:"2-digit"})+T(" Uhr");
+}
+// abgelaufene Zwischenstände (auch anderer Umfragen) aufräumen
+try{
+  for(var ei=localStorage.length-1; ei>=0; ei--){
+    var ek=localStorage.key(ei); if(!ek || ek.indexOf("umfrage-entwurf-")!==0) continue;
+    var alt=null; try{ alt=JSON.parse(localStorage.getItem(ek)||"null"); }catch(x){}
+    if(!alt || typeof alt.z!=="number" || Date.now()-alt.z > ENTWURF_TAGE*864e5) localStorage.removeItem(ek);
+  }
+}catch(x){}
+setInterval(entwurfSichern,4000);
+window.addEventListener("pagehide",entwurfSichern);
+document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="hidden") entwurfSichern(); });
+
+/* ---------------- Kopf, Status-Seiten ---------------- */
+function kopf(mitHinweisen){
+  if(U.vorschau) app.appendChild(el("div","vorschau-band",T("<strong>Vorschau</strong> – so sieht die Umfrage aus. Absenden ist hier ausgeschaltet.")+
+    (U.passwort ? T("<br>Passwortschutz: Teilnehmer geben vorher das Passwort <strong>{0}</strong> ein.",[esc(U.passwort)]) : "")));
+  if(U.kopfbild){var i=el("img","kopfbild");i.src=U.kopfbild;i.alt="";app.appendChild(i);}
+  var k=el("section","karte titelkarte");
+  k.appendChild(el("h1",null,esc(U.titel)));
+  if(U.beschreibung) k.appendChild(el("div","beschr text",fmt(U.beschreibung)));
+  var ft=fristText(); if(ft) k.appendChild(el("span","frist",esc(ft)));
+  if(mitHinweisen && U.plaetze && U.plaetze.anzeigen && !U.voll)
+    k.appendChild(el("span","plaetze",T(U.plaetze.max===1?"Noch {0} von {1} Platz frei":"Noch {0} von {1} Plätzen frei",[U.plaetze.rest,U.plaetze.max])));
+  if(mitHinweisen && !U.vorschau){
+    var schon=speicherLesen(teilnahmeSchluessel());
+    if(schon) k.appendChild(el("div","hinweis-geraet",T("ℹ️ Auf diesem Gerät wurde die Umfrage schon am {0} ausgefüllt. Du kannst trotzdem noch einmal teilnehmen – zum Beispiel für ein weiteres Kind.",[esc(datumText(schon))])));
+  }
+  return k;
+}
+function statusSeite(titel,text){
+  app.innerHTML="";
+  app.appendChild(kopf(false));
+  app.appendChild(el("section","karte status","<h2>"+esc(titel)+"</h2><p class=\"frage-text\">"+esc(text)+"</p>"));
+}
+function geschlossen(){ statusSeite(T("Diese Umfrage ist geschlossen"),T("Es werden keine Antworten mehr angenommen.")); }
+function ausgebucht(){ statusSeite(T("Alle Plätze sind vergeben"),T("Es werden keine weiteren Antworten mehr angenommen.")); }
+function schonTeilgenommen(datum){ statusSeite(T("Du hast bereits teilgenommen"),T("Auf diesem Gerät wurde die Umfrage am {0} ausgefüllt. Pro Gerät ist nur eine Teilnahme möglich.",[datumText(datum)])); }
+
+function danke(){
+  app.innerHTML="";
+  if(U.kopfbild){var i=el("img","kopfbild");i.src=U.kopfbild;i.alt="";app.appendChild(i);}
+  var k=el("section","karte titelkarte");
+  k.appendChild(el("h1",null,esc(U.titel)));
+  k.appendChild(el("div","text",fmt(U.danke||T("Vielen Dank! Deine Antwort wurde gespeichert."))));
+  if(!U.einmal){
+    var b=el("button","btn zweit",T("Weitere Antwort senden"));
+    b.type="button"; b.style.marginTop="14px"; b.style.paddingLeft="0";
+    b.onclick=function(){ antworten={}; entwurfWeg(); start=Date.now(); neuLaden(); };
+    k.appendChild(b);
+  }
+  app.appendChild(k);
+  window.scrollTo(0,0);
+}
+
+/* ---------------- Karten ---------------- */
+function frageKopf(k,box){
+  if(k.titel||k.pflicht) box.appendChild(el("div","frage-titel",esc(k.titel||"")+(k.pflicht?'<span class="stern" aria-label="'+T("Pflichtfrage")+'">*</span>':"")));
+  if(k.text) box.appendChild(el("div","frage-text text",fmt(k.text)));
+}
+function meldung(box,text){box.appendChild(el("div","fehlermeldung","<span aria-hidden=\"true\">⚠</span> "+esc(text||T("Bitte beantworte diese Frage."))));}
+
+function karteBauen(k, beiAenderung){
+  var box=el("section","karte"); box.dataset.id=k.id;
+  if(k.typ==="seite"){
+    box.className="karte seitenkopf";
+    if(k.titel) box.appendChild(el("h2",null,esc(k.titel)));
+    if(k.text) box.appendChild(el("div","text",fmt(k.text)));
+    if(!k.titel && !k.text) box.classList.add("versteckt");
+    return box;
+  }
+  if(k.typ==="text"){
+    if(k.titel){box.className="karte abschnitt";box.appendChild(el("h2",null,esc(k.titel)));}
+    if(k.text) box.appendChild(el("div","text",fmt(k.text)));
+    return box;
+  }
+  if(k.typ==="bild"||k.typ==="video"){
+    if(!k.url) return null;
+    var fig=el("figure","medium"); fig.style.margin="0";
+    if(k.titel) fig.appendChild(el("div","frage-titel",esc(k.titel)));
+    if(k.typ==="bild"){var i=el("img");i.src=k.url;i.alt=k.titel||"";i.loading="lazy";fig.appendChild(i);}
+    else if(k.quelle==="youtube"){var y=el("div","yt");var f=el("iframe");f.src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(k.url);f.allow="encrypted-media; picture-in-picture; fullscreen";f.allowFullscreen=true;f.loading="lazy";f.title=k.titel||T("Video");y.appendChild(f);fig.appendChild(y);}
+    else {var v=el("video");v.src=k.url;v.controls=true;v.playsInline=true;v.preload="metadata";fig.appendChild(v);}
+    if(k.text) fig.appendChild(el("figcaption","text",fmt(k.text)));
+    box.appendChild(fig); return box;
+  }
+  frageKopf(k,box);
+  var feld=el("div","feld");
+  var geaendert=function(){ pruefeEine(k,box); if(beiAenderung) beiAenderung(k); };
+  var fehlerText;
+  if(k.typ==="kurztext"||k.typ==="langtext"){
+    var inp=k.typ==="kurztext"?el("input"):el("textarea");
+    if(k.typ==="kurztext"){inp.type="text";inp.maxLength=500;} else inp.maxLength=5000;
+    inp.placeholder=T("Deine Antwort"); inp.setAttribute("aria-label",k.titel||T("Antwort"));
+    inp.value=antworten[k.id]||"";
+    inp.oninput=function(){antworten[k.id]=inp.value; geaendert();};
+    feld.appendChild(inp);
+  } else if(k.typ==="auswahl"){
+    var name="f_"+k.id, opts=el("div","optionen"); opts.setAttribute("role",k.mehrfach?"group":"radiogroup");
+    var cur=antworten[k.id]||{o:[],s:""}; antworten[k.id]=cur;
+    var sonstInp=null;
+    var alle=(k.optionen||[]).slice(); if(k.sonstiges) alle.push({id:"_s",text:T("Sonstiges:")});
+    alle.forEach(function(o){
+      var aus = typeof o.rest==="number" && o.rest<=0;
+      if(aus) cur.o=cur.o.filter(function(x){return x!==o.id;});  // ausgebuchte Auswahl verwerfen
+      var lab=el("label","opt"+(aus?" aus":"")); var i=el("input"); i.type=k.mehrfach?"checkbox":"radio"; i.name=name; i.value=o.id;
+      i.checked=cur.o.indexOf(o.id)>=0; i.disabled=aus;
+      i.onchange=function(){
+        if(k.mehrfach){ cur.o=[].slice.call(opts.querySelectorAll("input:checked")).map(function(x){return x.value;}); }
+        else { cur.o=[o.id]; }
+        if(sonstInp && o.id==="_s" && i.checked) sonstInp.focus();
+        leer.style.display=cur.o.length&&!k.mehrfach?"":"none";
+        geaendert();
+      };
+      lab.appendChild(i); lab.appendChild(el("span",null,esc(o.text)));
+      if(typeof o.rest==="number") lab.appendChild(el("span","rest", o.rest<=0 ? T("ausgebucht") : T("noch {0} frei",[o.rest])));
+      opts.appendChild(lab);
+      if(o.id==="_s"){
+        sonstInp=el("input","sonst-feld"); sonstInp.type="text"; sonstInp.maxLength=500; sonstInp.placeholder=T("Bitte angeben"); sonstInp.value=cur.s||"";
+        sonstInp.oninput=function(){cur.s=sonstInp.value; var r=lab.querySelector("input"); if(sonstInp.value && !r.checked){r.checked=true; r.onchange();} else geaendert();};
+        opts.appendChild(sonstInp);
+      }
+    });
+    feld.appendChild(opts);
+    var leer=el("button","leeren",T("Auswahl löschen")); leer.type="button"; leer.style.display=(cur.o.length&&!k.mehrfach)?"":"none";
+    leer.onclick=function(){cur.o=[];[].forEach.call(opts.querySelectorAll("input"),function(x){if(x.type!=="text")x.checked=false;});leer.style.display="none";geaendert();};
+    if(!k.pflicht) feld.appendChild(leer);
+  } else if(k.typ==="sterne"){
+    var st=el("div","sterne"); st.setAttribute("role","radiogroup");
+    var malen=function(){[].forEach.call(st.children,function(b,i){b.classList.toggle("an",i<(antworten[k.id]||0));b.setAttribute("aria-checked",i+1===antworten[k.id]?"true":"false");});};
+    for(var n=1;n<=5;n++)(function(n){
+      var b=el("button",null,"★"); b.type="button"; b.setAttribute("role","radio"); b.setAttribute("aria-label",n+T(n===1?" Stern":" Sterne"));
+      b.onclick=function(){antworten[k.id]=(antworten[k.id]===n&&!k.pflicht)?undefined:n; malen(); geaendert();};
+      st.appendChild(b);
+    })(n);
+    feld.appendChild(st); malen();
+  } else if(k.typ==="skala"){
+    var sk=el("div","skala"), anz=k.bis-k.von+1, reihe=el("div","skala-reihe"+(anz>6?" lang":""));
+    reihe.style.setProperty("--n",anz); reihe.style.setProperty("--h",Math.ceil(anz/2)); reihe.setAttribute("role","radiogroup");
+    for(var w=k.von;w<=k.bis;w++)(function(w){
+      var b=el("button",null,String(w)); b.type="button"; b.setAttribute("role","radio");
+      b.onclick=function(){antworten[k.id]=(antworten[k.id]===w&&!k.pflicht)?undefined:w;
+        [].forEach.call(reihe.children,function(x){x.classList.toggle("an",Number(x.textContent)===antworten[k.id]);x.setAttribute("aria-checked",Number(x.textContent)===antworten[k.id]?"true":"false");});
+        geaendert();};
+      if(antworten[k.id]===w) b.classList.add("an");
+      reihe.appendChild(b);
+    })(w);
+    sk.appendChild(reihe);
+    if(k.links||k.rechts){var l=el("div","skala-labels");l.appendChild(el("span",null,esc(k.links||"")));l.appendChild(el("span",null,esc(k.rechts||"")));sk.appendChild(l);}
+    feld.appendChild(sk);
+  } else if(k.typ==="datum"){
+    var di=el("input"); di.type={datum:"date",zeit:"time",datumzeit:"datetime-local"}[k.art]||"date";
+    di.setAttribute("aria-label",k.titel||T("Datum")); di.value=antworten[k.id]||"";
+    di.oninput=di.onchange=function(){antworten[k.id]=di.value||undefined; geaendert();};
+    feld.appendChild(di);
+  } else if(k.typ==="zahl"){
+    var zeile=el("div","zahl-zeile"), zi=el("input");
+    zi.type="number"; zi.inputMode=k.ganz?"numeric":"decimal"; zi.step=k.ganz?"1":"any"; zi.setAttribute("aria-label",k.titel||T("Zahl"));
+    if(k.min!=null) zi.min=k.min; if(k.max!=null) zi.max=k.max;
+    if(antworten[k.id]!=null) zi.value=antworten[k.id];
+    zi.oninput=function(){var v=zi.value===""?NaN:Number(String(zi.value).replace(",","."));antworten[k.id]=isNaN(v)?undefined:v; geaendert();};
+    zeile.appendChild(zi); if(k.einheit) zeile.appendChild(el("span","einheit",esc(k.einheit)));
+    feld.appendChild(zeile);
+    var grenzen=[]; if(k.min!=null) grenzen.push(T("ab {0}",[LOC()==="de-DE"?String(k.min).replace(".",","):String(k.min)])); if(k.max!=null) grenzen.push(T("bis {0}",[LOC()==="de-DE"?String(k.max).replace(".",","):String(k.max)]));
+    if(grenzen.length||k.ganz) feld.appendChild(el("div","zahl-hinweis",esc((k.ganz?T("Ganze Zahl"):T("Zahl"))+(grenzen.length?" "+grenzen.join(" "):""))));
+    fehlerText=T("Bitte gib eine gültige Zahl ein")+(grenzen.length?" ("+grenzen.join(" ")+")":"")+".";
+  } else if(k.typ==="raster"){
+    var ra=el("div","raster"); var cur2=antworten[k.id]||{}; antworten[k.id]=cur2;
+    (k.zeilen||[]).forEach(function(z){
+      var zeil=el("div","raster-zeile"); zeil.appendChild(el("div","raster-titel",esc(z.text)));
+      var wahl=el("div","raster-wahl"); wahl.setAttribute("role","radiogroup"); wahl.setAttribute("aria-label",z.text);
+      (k.spalten||[]).forEach(function(sp){
+        var b=el("button",null,esc(sp.text)); b.type="button"; b.setAttribute("role","radio");
+        if(cur2[z.id]===sp.id) b.classList.add("an");
+        b.onclick=function(){ if(cur2[z.id]===sp.id && !k.pflicht) delete cur2[z.id]; else cur2[z.id]=sp.id;
+          [].forEach.call(wahl.children,function(x,j){x.classList.toggle("an",cur2[z.id]===k.spalten[j].id);}); geaendert(); };
+        wahl.appendChild(b);
+      });
+      zeil.appendChild(wahl); ra.appendChild(zeil);
+    });
+    feld.appendChild(ra);
+    fehlerText=T("Bitte beantworte jede Zeile.");
+  }
+  box.appendChild(feld); meldung(box,fehlerText);
+  return box;
+}
+
+function zahlGueltig(k,w){
+  if(typeof w!=="number"||!isFinite(w)) return false;
+  if(k.ganz && Math.round(w)!==w) return false;
+  if(k.min!=null && w<k.min) return false;
+  if(k.max!=null && w>k.max) return false;
+  return true;
+}
+function beantwortet(k){
+  var w=antworten[k.id];
+  if(k.typ==="kurztext"||k.typ==="langtext") return typeof w==="string" && w.trim()!=="";
+  if(k.typ==="auswahl"){ if(!w||!w.o.length) return false; if(w.o.length===1&&w.o[0]==="_s") return !!(w.s||"").trim(); return true; }
+  if(k.typ==="sterne"||k.typ==="skala") return typeof w==="number";
+  if(k.typ==="datum") return typeof w==="string" && w!=="";
+  if(k.typ==="zahl") return zahlGueltig(k,w);
+  if(k.typ==="raster") return !!w && (k.zeilen||[]).every(function(z){return !!w[z.id];});
+  return true;
+}
+// eine optionale Zahl, die ausgefüllt aber ungültig ist, zählt auch als Fehler
+function fehlerhaft(k){
+  if(k.pflicht) return !beantwortet(k);
+  if(k.typ==="zahl") return antworten[k.id]!=null && !zahlGueltig(k,antworten[k.id]);
+  return false;
+}
+function pruefeEine(k,box){ if(box.classList.contains("fehlt") && !fehlerhaft(k)) box.classList.remove("fehlt"); }
+
+/* ---------------- Bedingungen ---------------- */
+function kartenNachId(){ var m={}; U.karten.forEach(function(k){m[k.id]=k;}); return m; }
+function istSichtbar(k, m){
+  var b=k.bedingung; if(!b) return true;
+  var q=m[b.frage]; if(!q || !istSichtbar(q,m)) return false;
+  var w=antworten[b.frage]; if(!w||!w.o) return false;
+  return w.o.some(function(o){ return b.optionen.indexOf(o)>=0 && (o!=="_s" || (w.s||"").trim()); });
+}
+
+/* ---------------- Passwort ---------------- */
+function schluesselBerechnen(pw){
+  var enc=new TextEncoder();
+  return crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]).then(function(key){
+    return crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:enc.encode("umfrage:"+U.token),iterations:U.runden||100000},key,128);
+  }).then(function(bits){return Array.prototype.map.call(new Uint8Array(bits),function(b){return ("0"+b.toString(16)).slice(-2);}).join("");});
+}
+function geschuetztLaden(k){
+  return fetch(U.token+"-"+k+".json?t="+Date.now(),{cache:"no-store"}).then(function(r){
+    if(!r.ok) throw new Error("falsch");
+    return r.json();
+  }).then(function(d){ U.beschreibung=d.beschreibung; U.danke=d.danke; U.karten=d.karten||[]; U.k=k; U.frei=true;
+    try{sessionStorage.setItem("umfrage-"+U.token,k);}catch(e){} });
+}
+function passwortAbfrage(){
+  app.innerHTML="";
+  app.appendChild(kopf(false));
+  var box=el("section","karte schloss");
+  box.appendChild(el("div","frage-titel",T("🔒 Diese Umfrage ist passwortgeschützt")));
+  box.appendChild(el("div","frage-text",T("Bitte gib das Passwort ein, das du zusammen mit dem Link bekommen hast.")));
+  var form=el("form","zeile"); var inp=el("input"); inp.type="text"; inp.autocomplete="off"; inp.autocapitalize="off"; inp.spellcheck=false;
+  inp.placeholder=T("Passwort"); inp.setAttribute("aria-label",T("Passwort"));
+  var btn=el("button","btn",T("Weiter")); btn.type="submit";
+  form.appendChild(inp); form.appendChild(btn); box.appendChild(form);
+  var meld=el("div","fehler-text"); box.appendChild(meld);
+  form.onsubmit=function(ev){
+    ev.preventDefault(); var pw=inp.value.trim(); if(!pw){inp.focus();return;}
+    if(!window.crypto||!crypto.subtle){meld.textContent=T("Dein Browser unterstützt die Passwortprüfung nicht. Bitte einen aktuellen Browser verwenden.");return;}
+    btn.disabled=true; btn.textContent=T("Prüfe …"); meld.textContent="";
+    schluesselBerechnen(pw).then(geschuetztLaden).then(function(){bauen();window.scrollTo(0,0);})
+      .catch(function(){ setTimeout(function(){ btn.disabled=false; btn.textContent=T("Weiter"); meld.textContent=T("Das Passwort stimmt nicht."); inp.select(); },600); });
+  };
+  app.appendChild(box); setTimeout(function(){inp.focus();},50);
+}
+
+/* ---------------- Eingangsbestätigung ---------------- */
+// Wartet auf die Quittung des Servers (q/<zufall>.json): {ok, grund} oder null nach ~12 s
+function quittungAbwarten(r){
+  var versuche=0;
+  return new Promise(function(fertig){
+    // erst kurz warten: der Server braucht meist < 0,5 s, so gibt es kaum unnötige Abfragen
+    setTimeout(function frage(){
+      versuche++;
+      fetch("q/"+r+".json?t="+Date.now(),{cache:"no-store"}).then(function(x){ return x.ok ? x.json() : null; })
+        .then(function(q){ if(q) return fertig(q); if(versuche>=16) return fertig(null); setTimeout(frage,700); },
+              function(){ if(versuche>=16) return fertig(null); setTimeout(frage,700); });
+    },900);
+  });
+}
+
+/* ---------------- Formular mit Seiten ---------------- */
+function bauen(){
+  app.innerHTML="";
+  if(!U.vorschau && (U.status!=="aktiv" || fristVorbei())) return geschlossen();
+  if(!U.vorschau && U.voll) return ausgebucht();
+  if(!U.vorschau && U.einmal){ var schon=speicherLesen(teilnahmeSchluessel()); if(schon) return schonTeilgenommen(schon); }
+  if(!U.vorschau && U.geschuetzt && !U.frei) return passwortAbfrage();
+  var m=kartenNachId();
+  var wieder=null;
+  if(entwurfPruefen && !U.vorschau){
+    entwurfPruefen=false;
+    var ent=entwurfLesen();
+    if(ent){ var ea=entwurfBereinigen(ent.a); if(hatInhalt(ea)){ antworten=ea; wieder=ent; } }
+  }
+  var k=kopf(true);
+  if(wieder){
+    var hw=el("div","hinweis-geraet hinweis-entwurf");
+    hw.appendChild(el("span",null,T("💾 Deine Eingaben vom {0} wurden wiederhergestellt. ",[esc(zeitText(wieder.z))])));
+    var vw=el("button","leeren",T("Verwerfen und neu beginnen")); vw.type="button";
+    vw.onclick=function(){ if(confirm(T("Gespeicherte Eingaben verwerfen und neu beginnen?"))){ antworten={}; entwurfWeg(); bauen(); window.scrollTo(0,0); } };
+    hw.appendChild(vw); k.appendChild(hw);
+  }
+  if(U.karten.some(function(x){return x.pflicht;})) k.appendChild(el("div","hinweis-pflicht",T("* Pflichtfrage")));
+  app.appendChild(k);
+
+  // Karten in Seiten aufteilen (eine Karte "seite" beginnt eine neue Seite)
+  var seiten=[[]];
+  U.karten.forEach(function(x){ if(x.typ==="seite" && seiten[seiten.length-1].length) seiten.push([]); seiten[seiten.length-1].push(x); });
+  var akt=0;
+  if(wieder && typeof wieder.s==="number" && wieder.s>=0 && wieder.s<seiten.length) akt=Math.floor(wieder.s);
+
+  var form=el("form"); form.noValidate=true; form.className="wrap"; form.style.gap="12px";
+  var fortschritt=el("div","fortschritt"); var fText=el("span"); var spur=el("div","spur"); var balken=el("div"); spur.appendChild(balken);
+  fortschritt.appendChild(fText); fortschritt.appendChild(spur);
+  form.appendChild(fortschritt);
+  var boxen={};
+  var aktualisieren;
+  seiten.forEach(function(seite,si){
+    var c=el("div","wrap seite"); c.style.gap="12px"; c.dataset.seite=si;
+    seite.forEach(function(x){ var b=karteBauen(x,function(){aktualisieren();}); if(b){ boxen[x.id]=b; c.appendChild(b);} });
+    form.appendChild(c);
+  });
+  var hp=el("div","hp",'<label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>'); form.appendChild(hp);
+  var ds=null;
+  if(U.datenschutz){ds=el("details","datenschutz karte");ds.appendChild(el("summary",null,T("Hinweis zum Datenschutz")));ds.appendChild(el("div","text",fmt(U.datenschutz)));form.appendChild(ds);}
+  var fehl=el("div","sendefehler"); form.appendChild(fehl);
+  var akt_=el("div","aktionen");
+  var nav=el("div","nav");
+  var zurueck=el("button","btn zweit",T("← Zurück")); zurueck.type="button";
+  var weiter=el("button","btn","Weiter →"); weiter.type="button";
+  var senden=el("button","btn",T("Absenden")); senden.type="submit";
+  nav.appendChild(zurueck); nav.appendChild(weiter); nav.appendChild(senden);
+  var leeren=el("button","btn zweit",T("Formular leeren")); leeren.type="button";
+  leeren.onclick=function(){ if(confirm(T("Alle Eingaben löschen?"))){antworten={};entwurfWeg();bauen();window.scrollTo(0,0);} };
+  akt_.appendChild(nav); akt_.appendChild(leeren); form.appendChild(akt_);
+  if(!U.vorschau) form.appendChild(el("div","fuss",T("Deine Eingaben werden bis zum Absenden nur auf diesem Gerät zwischengespeichert.")));
+
+  function seiteHatInhalt(si){ return seiten[si].some(function(x){ return x.typ!=="seite" && istSichtbar(x,m) && boxen[x.id]; }); }
+  function sichtbareSeiten(){ var l=[]; seiten.forEach(function(_,si){ if(seiteHatInhalt(si)) l.push(si); }); if(!l.length) l.push(0); return l; }
+  aktualisieren=function(){
+    U.karten.forEach(function(x){ var b=boxen[x.id]; if(!b) return; var s=istSichtbar(x,m); b.classList.toggle("bedingt-aus",!s); if(x.typ!=="seite"||x.titel||x.text) b.classList.toggle("versteckt",!s); });
+    var vs=sichtbareSeiten(); if(vs.indexOf(akt)<0) akt=vs.filter(function(s){return s<akt;}).pop(); if(akt==null) akt=vs[0];
+    [].forEach.call(form.querySelectorAll(".seite"),function(c){ c.classList.toggle("versteckt", Number(c.dataset.seite)!==akt); });
+    var pos=vs.indexOf(akt), letzte=pos===vs.length-1;
+    fortschritt.classList.toggle("versteckt", vs.length<2);
+    fText.textContent="Seite "+(pos+1)+" von "+vs.length; balken.style.width=((pos+1)/vs.length*100)+"%";
+    zurueck.classList.toggle("versteckt", pos===0);
+    weiter.classList.toggle("versteckt", letzte);
+    senden.classList.toggle("versteckt", !letzte);
+    if(ds) ds.classList.toggle("versteckt", !letzte);
+    seiteJetzt=akt; merken();
+  };
+  function pruefen(nurSeite){
+    var erste=null;
+    U.karten.forEach(function(x){
+      var b=boxen[x.id]; if(!b || !istSichtbar(x,m)) return;
+      if(nurSeite!=null && seiten[nurSeite].indexOf(x)<0) return;
+      if(fehlerhaft(x)){ b.classList.add("fehlt"); if(!erste) erste={box:b,karte:x}; }
+    });
+    return erste;
+  }
+  function zeigeFehler(f){
+    if(f.box.closest(".seite")) { akt=Number(f.box.closest(".seite").dataset.seite); aktualisieren(); }
+    f.box.scrollIntoView({behavior:"smooth",block:"center"});
+  }
+  weiter.onclick=function(){
+    var f=pruefen(akt); if(f) return zeigeFehler(f);
+    var vs=sichtbareSeiten(); akt=vs[vs.indexOf(akt)+1]; aktualisieren(); form.scrollIntoView({behavior:"smooth"});
+  };
+  zurueck.onclick=function(){ var vs=sichtbareSeiten(); akt=vs[Math.max(0,vs.indexOf(akt)-1)]; aktualisieren(); form.scrollIntoView({behavior:"smooth"}); };
+
+  form.onsubmit=function(ev){
+    ev.preventDefault(); fehl.style.display="none";
+    var f=pruefen(null); if(f) return zeigeFehler(f);
+    if(U.vorschau){ fehl.textContent=T("Vorschau: Alles ausgefüllt – in der echten Umfrage würde jetzt abgeschickt."); fehl.style.display="block"; return; }
+    var daten={};
+    U.karten.forEach(function(x){
+      if(!istSichtbar(x,m)) return;
+      var w=antworten[x.id];
+      if(x.typ==="auswahl"){ if(!w) return; var o=w.o.filter(function(i){return i!=="_s"||(w.s||"").trim();}); if(o.length) daten[x.id]={o:o,s:w.s||""}; }
+      else if(x.typ==="raster"){ if(w && Object.keys(w).length) daten[x.id]=w; }
+      else if(x.typ==="zahl"){ if(zahlGueltig(x,w)) daten[x.id]=w; }
+      else if(beantwortet(x)) daten[x.id]= typeof w==="string" ? w.trim() : w;
+    });
+    senden.disabled=true; senden.textContent=T("Wird gesendet …");
+    var quittung=zufall(16);
+    var fehler=function(text){ senden.disabled=false; senden.textContent=T("Absenden"); fehl.textContent=text; fehl.style.display="block"; fehl.scrollIntoView({behavior:"smooth",block:"center"}); };
+    fetch(U.webhook,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({u:U.token,a:daten,k:U.k||"",r:quittung,t:Date.now()-start,website:form.querySelector('[name=website]').value})})
+      .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return quittungAbwarten(quittung); })
+      .then(function(q){
+        if(q && q.ok){ entwurfWeg(); speicherSchreiben(teilnahmeSchluessel(), new Date().toISOString()); return danke(); }
+        if(!q) return fehler(T("Deine Antwort konnte nicht bestätigt werden. Bitte warte eine Minute und sende sie dann noch einmal."));
+        var gruende={geschlossen:T("Die Umfrage wurde inzwischen geschlossen – deine Antwort konnte leider nicht mehr angenommen werden."),
+          passwort:T("Das Passwort der Umfrage wurde inzwischen geändert. Bitte lade die Seite neu und gib das neue Passwort ein."),
+          pflicht:T("Die Umfrage wurde inzwischen geändert. Bitte lade die Seite neu und fülle sie noch einmal aus."),
+          voll:T("Inzwischen sind alle Plätze vergeben – deine Antwort konnte leider nicht mehr angenommen werden."),
+          option_voll:T("Eine deiner gewählten Möglichkeiten ist inzwischen ausgebucht. Die Seite wird aktualisiert – bitte wähle neu.")};
+        fehler(gruende[q.grund]||T("Deine Antwort wurde nicht angenommen. Bitte lade die Seite neu und versuche es noch einmal."));
+        if(q.grund==="option_voll") setTimeout(function(){ neuLaden(true); },2500);
+      })
+      .catch(function(){ fehler(T("Senden hat nicht geklappt. Bitte prüfe deine Internetverbindung und versuche es noch einmal.")); });
+  };
+  app.appendChild(form);
+  aktualisieren();
+}
+
+/* ---------------- Start: Daten immer frisch laden ---------------- */
+function neuLaden(eingabenBehalten){
+  if(U.vorschau) return bauen();
+  var k=U.k, frei=U.frei;
+  app.innerHTML='<div class="lade"><div></div></div>';
+  // Seite kann bis zu 31 Tage im Browser-Cache liegen -> aktuelle Daten immer frisch holen
+  fetch(U.token+".json?t="+Date.now(),{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(d){ U=d; document.title=d.titel||document.title; farbenSetzen(); },
+      function(e){ if(String(e.message)==="404"){ U.status="geschlossen"; U.karten=[]; } })
+    .then(function(){
+      if(U.geschuetzt){
+        if(!k){ try{k=sessionStorage.getItem("umfrage-"+U.token);}catch(e){} }
+        if(k) return geschuetztLaden(k).catch(function(){});
+      }
+    })
+    .then(function(){ if(!eingabenBehalten) antworten={}; bauen(); window.scrollTo(0,0); });
+}
+neuLaden();
+})();
+</script>
+</body>
+</html>

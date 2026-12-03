@@ -1,0 +1,35 @@
+manage:
+  fields:
+    action:
+      required: true
+      example: liste
+      selector:
+        text:
+    survey_id:
+      selector:
+        text:
+    data:
+      selector:
+        object:
+    status:
+      selector:
+        select:
+          options:
+            - aktiv
+            - geschlossen
+    answer_id:
+      selector:
+        text:
+    base_rev:
+      selector:
+        text:
+build:
+  fields:
+    survey_id:
+      required: true
+      selector:
+        text:
+    changes:
+      required: true
+      selector:
+        object:

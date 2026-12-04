@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2
 
 - Changed: notify entities are switched off by default; notify services stay on. Enable entities in the settings under "Push messages" (entities already chosen in a survey keep working).
 

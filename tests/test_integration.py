@@ -261,7 +261,10 @@ async def test_notify_targets_stars_and_names(hass: HomeAssistant, hass_ws_clien
     ids = [t["id"] for t in targets]
     assert set(ids) == {"phone", "alpha", "notify.tv"}  # the generic helper service is no target
     assert {t["id"]: t["art"] for t in targets}["notify.tv"] == "entitaet"
-    assert all(t["sichtbar"] and not t["stern"] for t in targets)
+    by_id = {t["id"]: t for t in targets}
+    assert by_id["phone"]["sichtbar"] and by_id["alpha"]["sichtbar"]
+    assert by_id["notify.tv"]["sichtbar"] is False  # entities are off by default
+    assert not any(t["stern"] for t in targets)
     # a star puts the target at the very top; removing it sorts it back
     starred = (await ws(client, aktion="ziel_stern", ziel="phone", stern=True))["ziele"]
     assert starred[0]["id"] == "phone" and starred[0]["stern"] is True

@@ -41,7 +41,7 @@ async def test_takeover_of_existing_surveys(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_WEBHOOK_ID] == "umfrage_old0123456789"
-    assert result["options"][CONF_NOTIFY] == {"hidden": [], "names": {}, "starred": []}
+    assert result["options"][CONF_NOTIFY] == {"hidden": [], "shown": [], "names": {}, "starred": []}
 
 
 async def test_takeover_webhook_from_old_code_when_all_surveys_closed(hass: HomeAssistant) -> None:

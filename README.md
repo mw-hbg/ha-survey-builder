@@ -52,7 +52,7 @@ new installation.
 |---|---|
 | Public address | Address used in links, QR codes and link previews. Empty = Home Assistant's external URL. |
 | Language of the public pages | German or English (default: like Home Assistant). The builder itself follows the language of each user. |
-| Push messages | All notify services and notify entities of Home Assistant. Choose which ones are offered (all by default), give them your own names and mark favourites with a star (they are listed first). Per survey you pick one or more of them. |
+| Push messages | All notify services and notify entities of Home Assistant. Choose which ones are offered (all services by default; notify entities are switched off until you enable them), give them your own names and mark favourites with a star (they are listed first). Per survey you pick one or more of them. |
 | Name / icon in the sidebar | Default "Surveys" (German "Umfragen"). |
 
 ### Where the data lives
@@ -158,7 +158,7 @@ Neuinstallation wieder übernommen.
 |---|---|
 | Öffentliche Adresse | Adresse für Links, QR-Codes und die Vorschau beim Teilen. Leer = externe URL von Home Assistant. |
 | Sprache der öffentlichen Seiten | Deutsch oder Englisch (Standard: wie Home Assistant). Der Baukasten selbst folgt der Sprache der jeweiligen Person. |
-| Push-Nachrichten | Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Du legst fest, welche angeboten werden (standardmäßig alle), vergibst eigene Namen und markierst Favoriten mit einem Stern (sie stehen ganz oben). Je Umfrage wählst du ein oder mehrere Ziele. |
+| Push-Nachrichten | Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Du legst fest, welche angeboten werden (standardmäßig alle Dienste; Benachrichtigungsentitäten sind aus, bis du sie einschaltest), vergibst eigene Namen und markierst Favoriten mit einem Stern (sie stehen ganz oben). Je Umfrage wählst du ein oder mehrere Ziele. |
 | Name / Symbol in der Seitenleiste | Standard „Umfragen“ (auf Englisch „Surveys“). |
 
 ### Wo die Daten liegen

@@ -16,7 +16,9 @@ SETTINGS_FILE = "einstellungen.json"  # copy of the settings in the data folder 
 # Options
 CONF_BASE_URL = "base_url"  # public address for links and link previews (empty = HA's external URL)
 CONF_LANGUAGE = "language"  # language of the public survey pages: de | en
-CONF_NOTIFY = "notify"  # push targets: {"hidden": [...], "names": {id: name}, "starred": [...]}
+CONF_NOTIFY = (
+    "notify"  # push targets: {"hidden": [services off], "shown": [entities on], "names": {id: name}, "starred": [...]}
+)
 CONF_PANEL_TITLE = "panel_title"  # empty = "Umfragen" / "Surveys" by system language
 CONF_PANEL_ICON = "panel_icon"
 
@@ -29,7 +31,7 @@ DEFAULT_ICON = "mdi:clipboard-text-outline"
 DEFAULT_OPTIONS = {
     CONF_BASE_URL: "",
     CONF_LANGUAGE: "",  # empty = by system language
-    CONF_NOTIFY: {"hidden": [], "names": {}, "starred": []},
+    CONF_NOTIFY: {"hidden": [], "shown": [], "names": {}, "starred": []},
     CONF_PANEL_TITLE: "",
     CONF_PANEL_ICON: DEFAULT_ICON,
 }

@@ -28,7 +28,7 @@
  "Aktuell": "Aktuell",
  "Alle": "Alle",
  "Alle Antworten in den Papierkorb": "Alle Antworten in den Papierkorb",
- "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.": "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.",
+ "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle Dienste; Entitäten sind ausgeschaltet) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.": "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle Dienste; Entitäten sind ausgeschaltet) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.",
  "Alle Ergebnisse in den Papierkorb?": "Alle Ergebnisse in den Papierkorb?",
  "Alle in den Papierkorb": "Alle in den Papierkorb",
  "Alle wiederherstellen": "Alle wiederherstellen",

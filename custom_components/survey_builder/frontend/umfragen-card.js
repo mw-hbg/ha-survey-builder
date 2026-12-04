@@ -1158,7 +1158,7 @@ class UmfragenCard extends HTMLElement {
     const infoZeile = (k, v) => [h("dt", null, k), h("dd", null, v)];
     const speichern = async () => {
       const daten = { base_url: e.base_url, language: e.language, panel_title: e.panel_title, panel_icon: e.panel_icon,
-        notify: { hidden: ziele.filter((z) => !z.sichtbar).map((z) => z.id), starred: ziele.filter((z) => z.stern).map((z) => z.id),
+        notify: { hidden: ziele.filter((z) => z.art !== "entitaet" && !z.sichtbar).map((z) => z.id), shown: ziele.filter((z) => z.art === "entitaet" && z.sichtbar).map((z) => z.id), starred: ziele.filter((z) => z.stern).map((z) => z.id),
           names: Object.fromEntries(ziele.filter((z) => z.eigen && z.eigen.trim() && z.eigen.trim() !== z.standard_name).map((z) => [z.id, z.eigen.trim()])) } };
       try {
         const a = await this._ruf("einstellungen_speichern", { daten });
@@ -1185,7 +1185,7 @@ class UmfragenCard extends HTMLElement {
       abschnitt("mdi:dock-left", "Seitenleiste", "Der Eintrag dieser Seite in der Seitenleiste von Home Assistant.",
         this._feld("Name", titel, "Leer = „Umfragen“ (auf Englisch „Surveys“)."),
         this._feld("Symbol", h("div", { class: "einst-symbol-feld" }, vorschau, symbol), "Name eines Symbols, wie du ihn aus Home Assistant kennst (z. B. mdi:clipboard-text-outline).")),
-      abschnitt("mdi:bell-outline", "Push-Nachrichten", "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.",
+      abschnitt("mdi:bell-outline", "Push-Nachrichten", "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle Dienste; Entitäten sind ausgeschaltet) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.",
         ziele.length ? h("div", { class: "ziel-liste" }, ...ziele.map(zielZeile)) : h("p", { class: "hinweis info" }, "Es wurden keine Benachrichtigungsdienste gefunden. Richte z. B. die Home-Assistant-App auf deinem Handy ein, dann erscheint sie hier.")),
       abschnitt("mdi:information-outline", "Information", "Zum Nachschauen. Die Einstellungen werden zusätzlich als Datei im Datenordner gesichert und bei einer Neuinstallation wieder übernommen.",
         h("dl", { class: "info-liste" },

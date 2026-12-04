@@ -53,7 +53,12 @@ def sanitize_notify(value: Any) -> dict:
     for key, name in list(raw.items())[:MAX_ENTRIES]:
         if isinstance(key, str) and TARGET_RE.match(key) and isinstance(name, str) and name.strip():
             names[key] = name.strip()[:40]
-    return {"hidden": _ids(value.get("hidden")), "names": names, "starred": _ids(value.get("starred"))}
+    return {
+        "hidden": _ids(value.get("hidden")),
+        "shown": _ids(value.get("shown")),
+        "names": names,
+        "starred": _ids(value.get("starred")),
+    }
 
 
 def sanitize(data: Any, current: dict | None = None) -> dict:
@@ -141,7 +146,8 @@ def list_targets(hass: HomeAssistant, notify: dict | None) -> list[dict]:
     The id of a service is its name, the id of an entity is its entity id (it contains a dot).
     """
     notify = sanitize_notify(notify)
-    hidden, names, starred = set(notify["hidden"]), notify["names"], set(notify["starred"])
+    hidden, shown = set(notify["hidden"]), set(notify["shown"])
+    names, starred = notify["names"], set(notify["starred"])
     targets: list[dict] = []
     for service in hass.services.async_services().get("notify", {}):
         if service in HIDDEN_SERVICES:
@@ -163,7 +169,8 @@ def list_targets(hass: HomeAssistant, notify: dict | None) -> list[dict]:
         )
     for target in targets:
         target["name"] = names.get(target["id"]) or target["standard_name"]
-        target["sichtbar"] = target["id"] not in hidden
+        # services are offered unless hidden; notify entities only when switched on
+        target["sichtbar"] = target["id"] in shown if target["art"] == "entitaet" else target["id"] not in hidden
         target["stern"] = target["id"] in starred
     targets.sort(key=lambda t: (not t["stern"], t["name"].casefold(), t["id"]))
     return targets

@@ -3,7 +3,7 @@
 ## 0.4.1
 
 - New: **Settings** button on the start page: public address, language of the public pages, name and icon in the sidebar and the push targets, in sections with a description for every element. The options dialog of Home Assistant only points to it. The settings are also saved in the data folder and taken over after a new installation.
-- New: push messages can go to every notify service and notify entity (several per survey); targets can be hidden, renamed and marked with a star (starred targets are listed first, for all administrators).
+- New: push messages can go to every notify service and notify entity (several per survey); services are offered by default, notify entities are switched off until enabled in the settings; targets can be hidden, renamed and marked with a star (starred targets are listed first, for all administrators).
 - New: for a closed, already published survey the button at the bottom reads "Publish and reopen" and does both.
 - New: results view with a section "Export results: Excel, PDF, JPG"; the delete button is separate.
 - New: link dialog copies nothing on its own; separate buttons "Copy link" and "Copy password". QR code image with the short link above and, if there is a password, the password below (can be switched off); the downloaded image is identical.
@@ -13,7 +13,7 @@
 ---
 
 - Neu: Knopf **Einstellungen** auf der Startseite: öffentliche Adresse, Sprache der öffentlichen Seiten, Name und Symbol in der Seitenleiste und die Push-Ziele, gegliedert und mit Beschreibung zu jedem Element. Der Optionen-Dialog von Home Assistant verweist nur darauf. Die Einstellungen werden zusätzlich im Datenordner gesichert und bei einer Neuinstallation übernommen.
-- Neu: Push-Nachrichten an jeden Benachrichtigungsdienst und jede Benachrichtigungsentität (mehrere je Umfrage); Ziele lassen sich ausblenden, umbenennen und mit einem Stern markieren (markierte stehen ganz oben, für alle Administratoren).
+- Neu: Push-Nachrichten an jeden Benachrichtigungsdienst und jede Benachrichtigungsentität (mehrere je Umfrage); Dienste werden standardmäßig angeboten, Entitäten sind aus, bis du sie in den Einstellungen einschaltest; Ziele lassen sich ausblenden, umbenennen und mit einem Stern markieren (markierte stehen ganz oben, für alle Administratoren).
 - Neu: Bei einer geschlossenen, bereits veröffentlichten Umfrage heißt der untere Knopf „Veröffentlichen und wieder öffnen“ und macht beides.
 - Neu: Ergebnisansicht mit Bereich „Ergebnisse exportieren: Excel, PDF, JPG“; der Löschknopf steht separat.
 - Neu: Der Link-Dialog kopiert nichts von selbst; getrennte Knöpfe „Link kopieren“ und „Passwort kopieren“. QR-Code als Bild mit dem Kurzlink darüber und, falls vorhanden, dem Passwort darunter (abschaltbar); das heruntergeladene Bild ist identisch.

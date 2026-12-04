@@ -28,7 +28,7 @@
  "Aktuell": "Current",
  "Alle": "All",
  "Alle Antworten in den Papierkorb": "Move all answers to the trash",
- "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.": "All notification services and entities of Home Assistant. Here you decide which of them appear in the choice \"Push message for new answers to\" (all by default) and what they are called. You can also set the star directly in the choice: starred targets are listed first.",
+ "Alle Benachrichtigungsdienste und -entitäten von Home Assistant. Hier legst du fest, welche in der Auswahl „Push-Nachricht bei neuer Antwort an“ erscheinen (standardmäßig alle Dienste; Entitäten sind ausgeschaltet) und wie sie heißen. Den Stern kannst du auch direkt in der Auswahl setzen: markierte Ziele stehen dort ganz oben.": "All notification services and entities of Home Assistant. Here you decide which of them appear in the choice \"Push message for new answers to\" (by default all services; entities are switched off) and what they are called. You can also set the star directly in the choice: starred targets are listed first.",
  "Alle Ergebnisse in den Papierkorb?": "Move all results to the trash?",
  "Alle in den Papierkorb": "All to the trash",
  "Alle wiederherstellen": "Restore all",

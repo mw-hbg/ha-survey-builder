@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - New: **Settings** button on the start page: public address, language of the public pages, name and icon in the sidebar and the push targets, in sections with a description for every element. The options dialog of Home Assistant only points to it. The settings are also saved in the data folder and taken over after a new installation.
 - New: push messages can go to every notify service and notify entity (several per survey); targets can be hidden, renamed and marked with a star (starred targets are listed first, for all administrators).
